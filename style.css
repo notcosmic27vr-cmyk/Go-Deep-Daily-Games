@@ -78,3 +78,4 @@ h2{font:400 30px/1.1 var(--disp)}
 .gbtn{min-height:44px;width:280px;max-width:100%;color-scheme:light}
 .sky .btn{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .you{font-weight:400;color:var(--gold)}
+.how h3{font:400 21px/1.2 var(--disp);margin-top:22px}
