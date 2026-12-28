@@ -9,3 +9,5 @@ Static site, no build step: GitHub Pages serves `main` / `(root)`.
 - `server.js` address of the free Supabase project, `server/*.sql` how that project was set up (run in order)
 
 Server files run in order: `1-party.sql`, `2-accounts.sql`, `3-hardening.sql`, `4-admin.sql`, `5-party-topics.sql`, `6-delete-confirm.sql`. The owner's readable account lists are in the private `admin` schema.
+
+Run `sh publish.sh` before each push. It bumps the version, and open pages then reload themselves. Add a line to `whats-new.html` too, and raise `data-n` there and in `index.html` so the dot shows.

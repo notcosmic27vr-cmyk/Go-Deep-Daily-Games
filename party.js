@@ -83,5 +83,5 @@ $('game').addEventListener('click',async e=>{const li=e.target.closest('[data-n]
  else if(a==='invite')navigator.clipboard.writeText(`Join my Boomshroom Party: ${SITE}#party-${v.room}`).then(()=>say('Invite link copied.'),()=>say('Could not copy. The room code is '+v.room+'.',1));
  else if(a==='leave'){const m=me;me=null;v=null;sig='';built='';hush();keep();clearTimeout(timer);invite='';entry();rpc('party_leave',{p_room:m.room,p_secret:m.secret}).catch(()=>{})}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on&&me)poll()});
-window.PARTY={open,stop};
+window.PARTY={open,stop,get busy(){return on&&!!me}};
 }

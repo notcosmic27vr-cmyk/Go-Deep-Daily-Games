@@ -100,3 +100,9 @@ h2{font:400 30px/1.1 var(--disp)}
 @media(prefers-reduced-motion:reduce){.burst{display:none}}
 .nmany{--f:46px;--ry:36%}.n2 .seat,.n3 .seat,.n4 .seat{width:170px}
 @media(max-width:640px){.topic .prompt{font-size:25px}.ring{--rx:36%;--ry:32%;--f:54px;height:calc(370px + var(--n)*24px)}.seat{width:106px}.seat b{font-size:16px}.seat em{font-size:13px;padding:2px 7px}.ball{width:70px;--rx:8%;--ry:5%}.stage:has(#ball){display:flex;flex-direction:column}.stage:has(#ball) .ring{order:1}.stage:has(#ball) .acts{order:2}.stage:has(#ball) .msg{min-height:22px}.n2 .seat,.n3 .seat,.n4 .seat{width:120px}.nmany{--f:40px;--ry:36%}.nmany .seat{width:82px}.ntight .seat{width:70px}.ntight .seat b{font-size:15px}.ntight .seat em{padding:2px 5px}.mid{width:130px}.mid .code{font-size:36px}.count{font-size:64px}}
+
+/* ---- what's new, friend requests ---- */
+.new{margin-top:8px;font-size:15px}.new a{color:var(--g5)}.new a:hover{color:var(--g6)}.new .unread{color:var(--gold)}.new .unread::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--gold);margin-right:8px}
+.how ul{margin:10px 0 0;padding-left:20px}.how li{margin-top:6px}.how li b{font-weight:400;color:var(--gold)}
+.askrow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--g3);border-radius:12px;padding:10px 12px 12px 16px;margin-top:10px}.askrow span{flex:1 1 190px;overflow-wrap:anywhere}.askrow .btn{min-height:42px;padding:6px 16px}.askrow .btn:not(.go){background:var(--g4)}
+.count-in{font-size:17px;color:var(--gold);margin-left:8px}
