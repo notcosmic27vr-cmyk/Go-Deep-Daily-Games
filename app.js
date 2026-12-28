@@ -38,7 +38,7 @@ const right=(g,x)=>g==='recipe'?x.every((c,i)=>c===ans(g).g[i]):x===ans(g).n;
 const state=g=>{const l=guesses(g);return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
- if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;send(g,guesses(g).length,s==='won')}save()}
+ if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()}
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
 
@@ -116,35 +116,29 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
  else if(b.id==='prac'){const L=LIST[cur];let a;do a=L[Math.floor(Math.random()*L.length)];while(a.n===ANS[cur].n);prac={g:cur,a,list:[]};draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
-// ---- friends board ----
-let F={me:null,fr:[],q:[]},board=null,note='';const FK='gd-puzzles-friends',ON=typeof SERVER!=='undefined'&&SERVER.url;
-try{const f=JSON.parse(localStorage.getItem(FK));if(f&&f.fr)F=f}catch(e){}
-const keep=()=>{try{localStorage.setItem(FK,JSON.stringify(F))}catch(e){}window.ACCT?.touch()};
-async function rpc(f,b){const r=await fetch(SERVER.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:SERVER.key,'Content-Type':'application/json'},body:JSON.stringify(b)});const t=await r.text();if(!r.ok){let m='';try{m=JSON.parse(t).message}catch(e){}throw Object.assign(new Error(m||'The friends server is not answering.'),{no:r.status>=400&&r.status<500})}return t?JSON.parse(t):null}
-function send(g,n,won){if(!ON||!F.me)return;F.q.push([day,g,n,won]);keep();flush()}
-let busy=false;async function flush(){if(!ON||!F.me||busy)return;busy=true;try{while(F.q.length){const [d,g,n,w]=F.q[0];try{await rpc('puzzle_score',{p_code:F.me.code,p_secret:F.me.secret,p_day:d,p_game:g,p_guesses:n,p_won:w})}catch(e){if(!e.no)throw e}F.q.shift();keep()}await load()}catch(e){note=e.message;friends()}busy=false}
-async function join(n){F.me=await rpc('puzzle_join',{p_name:n});note='';keep();ORDER.forEach(g=>{const l=S.g[g]||[];if(l.length){const p=prac;prac=null;const s=state(g);prac=p;if(s)F.q.push([day,g,l.length,s==='won'])}});keep();await flush()}
-async function load(){board=await rpc('puzzle_board',{p_codes:[F.me.code,...F.fr],p_from:Math.max(0,day-6)});note='';friends()}
-const CODE=/^[A-Z2-9]{6}$/;
-async function addFriend(raw){const c=(raw.match(/[A-Za-z2-9]{6}(?![A-Za-z0-9])/g)||[]).pop()?.toUpperCase()||'';
- if(!CODE.test(c))note='A friend code is 6 letters and numbers.';else if(c===F.me.code)note='That is your own code.';else if(F.fr.includes(c))note='They are already on your board.';else if(F.fr.length>=50)note='Your board is full.';
- else try{const f=await rpc('puzzle_board',{p_codes:[c],p_from:Math.max(0,day-6)});if(!f.length)note='No player has that code.';else{F.fr.push(c);F.t=Date.now();keep();await load();note=f[0].name+' added.'}}catch(e){note=e.message}
- friends()}
-function friends(){const el=$('friends');el.hidden=!ON;if(!ON||cur)return;const typed=$('fcode')?.value||'';
- if(!F.me){if(!$('fname'))el.innerHTML=`<h2>Friends</h2><p class="lede">Pick a name to get a friend code, then compare scores every day. Anyone with your code can see your name and scores.</p><form id="fjoin" class="row"><input id="fname" class="txt" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="nickname"><button class="btn go">Get my code</button></form><p class="msg" id="fnote" role="status"></p>`;$('fnote').textContent=note;return}
+// ---- friends board: needs a Google account, see account.js ----
+const ON=typeof SERVER!=='undefined'&&SERVER.url;let board=null,note='',inv='';const IK='gd-invite';try{inv=sessionStorage.getItem(IK)||''}catch(e){}
+const setInv=v=>{inv=v;try{v?sessionStorage.setItem(IK,v):sessionStorage.removeItem(IK)}catch(e){}};
+async function rpc(f,b){const r=await fetch(SERVER.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:SERVER.key,'Content-Type':'application/json'},body:JSON.stringify(b)});const t=await r.text();if(!r.ok){let m='';try{m=JSON.parse(t).message}catch(e){}throw Object.assign(new Error(m||'The server is not answering.'),{no:r.status>=400&&r.status<500})}return t?JSON.parse(t):null}
+const me=()=>window.ACCT?.me;
+// every finished game of today; the server keeps the first result it gets for each
+async function sendScores(){if(!me()?.name)return;const p=prac;prac=null;const L=ORDER.filter(g=>state(g)).map(g=>[g,guesses(g).length,state(g)==='won']);prac=p;const have=board?.find(x=>x.me)?.scores||[];for(const [g,n,w] of L)if(!have.some(x=>x[0]===day&&x[1]===g))await rpc('acct_score',{p_token:me().token,p_day:day,p_game:g,p_guesses:n,p_won:w})}
+async function load(){if(!me()?.name)return;board=await rpc('friend_board',{p_token:me().token,p_from:Math.max(0,day-6)});friends()}
+async function addFriend(n){n=n.trim().replace(/^@/,'');if(!n)note='Type a username first.';else try{const r=await rpc('friend_add',{p_token:me().token,p_name:n});if(r.error)note=r.error;else{await load();note=r.name+' added.'}}catch(e){note=e.message}friends()}
+function friends(){const el=$('friends');el.hidden=!ON||!window.ACCT?.ready;if(el.hidden||cur)return;const typed=$('fname')?.value||'';
+ if(!me()?.name){el.innerHTML=`<h2>Friends</h2><p class="lede">${inv?`Sign in to add ${esc(inv)} and compare scores every day.`:'Sign in to add friends and compare scores every day.'}</p><button class="btn go" id="fsign">${me()?'Pick a username':'Sign in with Google'}</button>`;return}
  const rows=(board||[]).map(p=>{const t={};let td=0,wk=0;p.scores.forEach(([d,g,n,w])=>{if(!GAMES[g])return;const x=worth(g,n,w);wk+=x;if(d===day){t[g]=w?n+'/'+GAMES[g].max:'missed';td+=x}});return {...p,t,td,wk}}).sort((a,b)=>b.td-a.td||b.wk-a.wk||a.name.localeCompare(b.name));
- el.innerHTML=`<h2>Friends</h2><p class="lede">Your code is <span class="code">${F.me.code}</span></p><div class="board">${rows.map((p,i)=>`<div class="pl ${p.code===F.me.code?'me':''}"><i>${i+1}</i><b>${esc(p.name)}</b><span class="wk">${p.wk} this week</span><span class="pt">${p.td}</span><span class="res">${ORDER.filter(g=>p.t[g]).map(g=>`<span>${GAMES[g].n} <em>${p.t[g]}</em></span>`).join('')||'Nothing finished today'}${p.code===F.me.code?'':`<button class="link" data-rm="${p.code}" aria-label="Remove ${esc(p.name)}" style="margin-left:auto">Remove</button>`}</span></div>`).join('')}</div><form id="fadd" class="row"><input id="fcode" class="txt" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off"><button class="btn go">Add friend</button><button type="button" class="btn" id="finv">Copy invite link</button></form><p class="msg" role="status">${esc(note||(rows.length===1?'Add a friend to compare scores.':''))}</p>`;$('fcode').value=typed}
-$('friends').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.go');b.disabled=true;
- if(e.target.id==='fjoin'){try{await join($('fname').value);if(F.inv){const c=F.inv;delete F.inv;keep();await addFriend(c)}}catch(x){note=x.message}friends()}
- else{const v=$('fcode').value;$('fcode').value='';await addFriend(v)}b.disabled=false};
-$('friends').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){F.fr=F.fr.filter(c=>c!==b.dataset.rm);F.t=Date.now();board=board.filter(p=>p.code!==b.dataset.rm);keep();friends()}
- else if(b.id==='finv')navigator.clipboard.writeText('Play Go Deep puzzles with me: '+SITE+'#friend-'+F.me.code).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
-function invited(){const m=location.hash.match(/^#friend-([A-Za-z2-9]{6})$/);if(!m||!ON)return;try{history.replaceState(null,'',location.pathname)}catch(e){}if(F.me)addFriend(m[1]);else{F.inv=m[1].toUpperCase();keep();note='Pick a name to add the friend who invited you.';friends()}}
-addEventListener('focus',()=>{if(ON&&F.me)flush()});
+ el.innerHTML=`<h2>Friends</h2><div class="board">${rows.map((p,i)=>`<div class="pl ${p.me?'me':''}"><i>${i+1}</i><b>${esc(p.name)}</b><span class="wk">${p.wk} this week</span><span class="pt">${p.td}</span><span class="res">${ORDER.filter(g=>p.t[g]).map(g=>`<span>${GAMES[g].n} <em>${p.t[g]}</em></span>`).join('')||'Nothing finished today'}${p.me?'':`<button class="link" data-rm="${esc(p.name)}" aria-label="Remove ${esc(p.name)}" style="margin-left:auto">Remove</button>`}</span></div>`).join('')}</div><form id="fadd" class="row"><input id="fname" class="txt" maxlength="17" placeholder="Friend’s username" aria-label="Friend’s username" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn go">Add friend</button><button type="button" class="btn" id="finv">Copy invite link</button></form><p class="msg" role="status">${esc(note||(rows.length===1?'Add a friend to compare scores.':''))}</p>`;$('fname').value=typed}
+$('friends').onsubmit=async e=>{e.preventDefault();const v=$('fname').value;$('fname').value='';e.target.querySelector('.go').disabled=true;await addFriend(v)};
+$('friends').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='fsign')ACCT.open();
+ else if(b.dataset.rm){b.disabled=true;try{await rpc('friend_remove',{p_token:me().token,p_name:b.dataset.rm});note=b.dataset.rm+' removed.';await load()}catch(x){note=x.message;friends()}}
+ else if(b.id==='finv')navigator.clipboard.writeText('Play Go Deep puzzles with me: '+SITE+'#friend-'+me().name).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
+async function useInvite(){if(inv&&me()?.name){const v=inv;setInv('');if(v.toLowerCase()!==me().name.toLowerCase())await addFriend(v)}}
+function invited(){const m=location.hash.match(/^#friend-(\w{3,16})$/);if(!m||!ON)return;try{history.replaceState(null,'',location.pathname)}catch(e){}setInv(m[1]);if(me()?.name)useInvite();else friends()}
 function clock(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n,h=Math.floor(m/36e5),k=Math.floor(m/6e4)%60;$('when').textContent=`New puzzles in ${h}h ${k}m`}
 setInterval(()=>{if(dayNo()!==day&&!prac)draw();else clock()},20000);
 const hash=()=>{invited();const h=location.hash.slice(1);if(h==='account')ACCT.open(1);else if(/^party/.test(h))PARTY.open(h.slice(6),1);else if(GAMES[h]){if(h!==cur)open(h,1)}else if(!$('play').hidden)home(1)};addEventListener('hashchange',hash);addEventListener('popstate',hash);
-draw();friends();flush();
-window.APP={$,esc,rpc,screen,hashTo,home,SITE,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>F.me?.name||'',join,get data(){return {S,F}},setData(x){S=x.S;F=x.F;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(FK,JSON.stringify(F))}catch(e){}board=null;draft=null;sync();if(cur)draw();else if(!$('home').hidden){draw();friends()}if(F.me)flush();else friends()}};
+draw();friends();
+window.APP={$,esc,rpc,screen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
 addEventListener('DOMContentLoaded',hash);
 }

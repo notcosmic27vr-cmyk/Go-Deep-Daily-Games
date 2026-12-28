@@ -75,5 +75,6 @@ h2{font:400 30px/1.1 var(--disp)}
 .tile.main{grid-template-columns:minmax(0,1fr);min-height:166px;padding:14px;gap:10px;justify-items:start}.tile.main img{width:70px}.tile.main b{font-size:28px}.tile.main span span{font-size:15px}.tile{grid-template-columns:minmax(0,1fr);padding:10px;gap:6px}.tile img{width:42px}.tile b{font-size:20px}.tiles{gap:12px}
 .party{padding:16px;gap:14px}.party b{font-size:26px}.card{padding:18px 16px}.craft{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(2,minmax(0,1fr))}.stage>h2{font-size:32px}.prompt{font-size:28px}.clips button{width:92px;height:92px}.pl{padding:12px;gap:4px 10px}}
 
-.fields{display:grid;gap:6px;max-width:420px}.fields .txt{margin-bottom:12px}
+.gbtn{min-height:44px;width:280px;max-width:100%;color-scheme:light}
 .sky .btn{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.you{font-weight:400;color:var(--gold)}
