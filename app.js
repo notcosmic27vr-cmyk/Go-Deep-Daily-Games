@@ -24,7 +24,10 @@ const clash=(a,b)=>a.includes(b)||b.includes(a);
 // worked out day by day from the start, so an answer never comes back within 12 days
 const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={};let made=[];
 function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const L=LIST[g],u=used[g]||=[];let k=t,a;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(seen.some(s=>clash(s,a.n))||u.includes(a.n));out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
-const dayNo=()=>{const d=new Date();return Math.max(0,Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,28))/864e5))};
+// a new day starts at 12pm Eastern for everyone, summer time included
+const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);
+const resetAt=n=>{const t=Date.UTC(2026,11,28+n,16);return nyHour(t)===12?t:t+36e5};
+const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);if(resetAt(n+1)<=now)n++;else if(resetAt(n)>now)n--;return Math.max(0,n)};
 
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
 const KEY='gd-puzzles';let S={day:-1,g:{},st:{}};
@@ -136,7 +139,7 @@ $('friends').onclick=async e=>{const b=e.target.closest('button');if(!b)return;i
  else if(b.id==='finv')navigator.clipboard.writeText('Play Go Deep puzzles with me: '+SITE+'#friend-'+me().name).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
 async function useInvite(){if(inv&&me()?.name){const v=inv;setInv('');if(v.toLowerCase()!==me().name.toLowerCase())await addFriend(v)}}
 function invited(){const m=location.hash.match(/^#friend-(\w{3,16})$/);if(!m||!ON)return;try{history.replaceState(null,'',location.pathname)}catch(e){}setInv(m[1]);if(me()?.name)useInvite();else friends()}
-function clock(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n,h=Math.floor(m/36e5),k=Math.floor(m/6e4)%60;$('when').textContent=`New puzzles in ${h}h ${k}m`}
+function clock(){const m=Math.max(0,resetAt(dayNo()+1)-Date.now()),h=Math.floor(m/36e5),k=Math.floor(m/6e4)%60;$('when').textContent=`New puzzles in ${h}h ${k}m`}
 setInterval(()=>{if(dayNo()!==day&&!prac)draw();else clock()},20000);
 const hash=()=>{invited();const h=location.hash.slice(1);if(h==='account')ACCT.open(1);else if(/^party/.test(h))PARTY.open(h.slice(6),1);else if(GAMES[h]){if(h!==cur)open(h,1)}else if(!$('play').hidden)home(1)};addEventListener('hashchange',hash);addEventListener('popstate',hash);
 draw();friends();
