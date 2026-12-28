@@ -1,6 +1,7 @@
+"use strict";
 // Boomshroom Party: live rooms. The server keeps the hidden fuse, the turns and the points; this page only shows them.
 {
-const {$,esc,rpc,screen,hashTo,home,SITE}=APP,KEY='gd-party';let me=null,v=null,timer=null,on=false,seen=-1,snd=null,failed=0,invite='';
+const {$,esc,rpc,showScreen,hashTo,home,SITE}=APP,KEY='gd-party';let me=null,v=null,timer=null,on=false,seen=-1,snd=null,failed=0,invite='';
 try{me=JSON.parse(sessionStorage.getItem(KEY))}catch(e){}
 const keep=()=>{try{me?sessionStorage.setItem(KEY,JSON.stringify(me)):sessionStorage.removeItem(KEY)}catch(e){}};
 const heart=h=>`<svg class="${h?'':'no'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12V6l4-3h2l3 3 3-3h2l4 3v6z"/></svg>`;
@@ -31,7 +32,7 @@ function take(x){if(!x)return;v=x;const s=JSON.stringify([v.seq,v.status,v.host,
 async function poll(){clearTimeout(timer);if(!on||!me)return;const id=me.secret;try{const x=await rpc('party_state',{p_room:me.room,p_secret:me.secret});if(!on||me?.secret!==id)return;failed=0;take(x)}catch(e){if(!on||me?.secret!==id)return;if(e.no){me=null;v=null;sig='';keep();entry('You are no longer in that room.');return}if(++failed>2)say('Lost the connection. Trying again…',1)}
  timer=setTimeout(poll,document.hidden?4000:v?.status==='play'?900:1800)}
 
-function open(code,quiet){APP.leaveGame();window.ACCT?.stop();on=true;sig='';if(code&&/^[A-Z2-9]{5}$/i.test(code)){invite=code.toUpperCase();if(me&&me.room!==invite){me=null;keep()}}screen('party');if(!quiet)hashTo('party');scrollTo(0,0);if(me){$('game').innerHTML='<h2>Boomshroom Party</h2><p class="lede">Joining your room…</p>';poll()}else entry()}
+function open(code,quiet){APP.leaveGame();window.ACCT?.stop();on=true;sig='';if(code&&/^[A-Z2-9]{5}$/i.test(code)){invite=code.toUpperCase();if(me&&me.room!==invite){me=null;keep()}}showScreen('party');if(!quiet)hashTo('party');scrollTo(0,0);if(me){$('game').innerHTML='<h2>Boomshroom Party</h2><p class="lede">Joining your room…</p>';poll()}else entry()}
 function stop(){on=false;clearTimeout(timer)}
 async function enter(kind){const n=$('pname').value.trim(),c=$('pcode').value.trim().toUpperCase().replace(/.*PARTY-/,'');if(!n){say('Type a name first.',1);$('pname').focus();return}if(kind==='join'&&!/^[A-Z2-9]{5}$/.test(c)){say(c?'A room code is 5 letters and numbers.':'Type a room code, or make a new room.',1);$('pcode').focus();return}
  $('pjoin').disabled=$('pmake').disabled=true;try{const r=await rpc(kind==='join'?'party_join':'party_make',kind==='join'?{p_room:c,p_name:n}:{p_name:n});me={room:r.room,secret:r.secret};keep();sig='';take(r.view);poll()}catch(e){say(e.message,1);$('pjoin').disabled=$('pmake').disabled=false}}

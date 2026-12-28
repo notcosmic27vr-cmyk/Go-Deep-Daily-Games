@@ -1,7 +1,8 @@
+"use strict";
 // Google sign-in. The server keeps streaks, scores, today's guesses, the username and the friends list in step across devices.
 // No email and no real name are stored.
 {
-const {$,esc,rpc,screen,hashTo}=APP,KEY='gd-account',GID=SERVER.google||'';let A=null,on=false,t=null,busy=false,again=false,mute=false,msg='',nonce='';
+const {$,esc,rpc,showScreen,hashTo}=APP,KEY='gd-account',GID=SERVER.google||'';let A=null,on=false,t=null,busy=false,again=false,mute=false,msg='',nonce='';
 try{A=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(A&&!A.token)A=null;
 const keep=()=>{try{A?localStorage.setItem(KEY,JSON.stringify(A)):localStorage.removeItem(KEY)}catch(e){}};
 const label=()=>{$('acct-btn').textContent=A?(A.name||'Account'):'Sign in';$('acct-btn').hidden=!GID};
@@ -27,7 +28,7 @@ function view(){$('crumb').textContent='Account';const me=A?.name;
  :!me?`<h2>Pick a username</h2><p class="lede">Friends add you with this, and anyone who has it can see your scores. Don’t use your real name.</p><form id="aname" class="row"><input id="anick" class="txt" maxlength="16" placeholder="Username" aria-label="Username" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn go">Save username</button></form><p class="msg" id="amsg" role="status"></p><div class="row" style="margin-top:22px"><button class="btn" data-c="out">Sign out</button></div>`
  :`<h2>${esc(me)}</h2><p class="lede">You are signed in with Google. Your streaks, scores, today’s guesses and friends are saved to your account.</p><p>Friends can add you by your username, <b class="you">${esc(me)}</b>.</p><div class="row" style="margin-top:22px"><button class="btn" data-c="out">Sign out</button><button class="btn" data-c="del">Delete account</button></div><p class="msg" id="amsg" role="status">${esc(msg)}</p>`;
  if(!A&&GID)button($('gbtn'));else if(!A)$('gbtn').textContent='Google sign-in is not set up yet.'}
-function open(quiet){if(on&&quiet&&$('gbtn')?.isConnected)return;APP.leaveGame();window.PARTY?.stop();on=true;screen('account');if(!quiet)hashTo('account');view();scrollTo(0,0)}
+function open(quiet){if(on&&quiet&&$('gbtn')?.isConnected)return;APP.leaveGame();window.PARTY?.stop();on=true;showScreen('account');if(!quiet)hashTo('account');view();scrollTo(0,0)}
 $('acct-btn').onclick=()=>open();
 $('game').addEventListener('submit',async e=>{if(e.target.id!=='aname')return;e.preventDefault();const n=$('anick').value.trim();if(!/^[A-Za-z0-9_]{3,16}$/.test(n)){say('Usernames are 3 to 16 letters, numbers or _.',1);$('anick').focus();return}const b=e.target.querySelector('.btn');b.disabled=true;try{const r=await rpc('acct_name',{p_token:A.token,p_name:n});if(r.error)throw new Error(r.error);A.name=r.name;keep();label();if(on)view();await sync()}catch(x){b.disabled=false;say(x.message,1)}});
 let sure=false;

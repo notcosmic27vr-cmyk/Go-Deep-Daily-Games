@@ -1,3 +1,4 @@
+"use strict";
 // Go Deep Daily: the daily games and the friends board
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -101,11 +102,11 @@ const HOW=g=>GAMES[g].how;
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s);
  if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.map(n=>({n}))]:g==='crafting'?RECIPES:ITEMS);clock()}
-function screen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
+function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
-function open(g,quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();if(!cur&&!$('home').hidden)homeY=scrollY;cur=g;draft=null;const old=shown!==null&&shown!==day;prac=old?replay[shown+g]||={g,a:answers(shown)[g],list:[],d:shown}:null;screen('game');if(!quiet)hashTo(g);draw();scrollTo(0,0)}
-function home(quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();cur=null;prac=null;screen('home');if(!quiet)hashTo('');draw();friends();scrollTo(0,homeY)}
+function open(g,quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();if(!cur&&!$('home').hidden)homeY=scrollY;cur=g;draft=null;const old=shown!==null&&shown!==day;prac=old?replay[shown+g]||={g,a:answers(shown)[g],list:[],d:shown}:null;showScreen('game');if(!quiet)hashTo(g);draw();scrollTo(0,0)}
+function home(quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();cur=null;prac=null;showScreen('home');if(!quiet)hashTo('');draw();friends();scrollTo(0,homeY)}
 $('home-btn').onclick=()=>home();$('tiles').onclick=e=>{const b=e.target.closest('[data-g]');if(b)open(b.dataset.g)};
 $('past').onclick=e=>{const b=e.target.closest('[data-d]');if(b){shown=+b.dataset.d;tiles();$('tiles').scrollIntoView({block:'center'})}};
 $('goparty').onclick=()=>{homeY=scrollY;PARTY.open()};
@@ -139,6 +140,6 @@ function clock(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.ge
 setInterval(()=>{if(dayNo()!==day&&!prac)draw();else clock()},20000);
 const hash=()=>{invited();const h=location.hash.slice(1);if(h==='account')ACCT.open(1);else if(/^party/.test(h))PARTY.open(h.slice(6),1);else if(GAMES[h]){if(h!==cur)open(h,1)}else if(!$('play').hidden)home(1)};addEventListener('hashchange',hash);addEventListener('popstate',hash);
 draw();friends();
-window.APP={$,esc,rpc,screen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
+window.APP={$,esc,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
 addEventListener('DOMContentLoaded',hash);
 }
