@@ -7,3 +7,5 @@ Static site, no build step: GitHub Pages serves `main` / `(root)`.
 - `app.js` daily games and friends board, `party.js` live rooms, `account.js` Google sign-in, usernames and sync
 - `data.js` answers, `names.js` party suggestions, `i/` item pictures, `s/` sounds, `d/` scenery
 - `server.js` address of the free Supabase project, `server/*.sql` how that project was set up (run in order)
+
+Server files run in order: `1-party.sql`, `2-accounts.sql`, `3-hardening.sql`, `4-admin.sql`, `5-party-topics.sql`. The owner's readable account lists are in the private `admin` schema.

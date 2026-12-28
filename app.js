@@ -31,7 +31,12 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
 const KEY='gd-puzzles';let S={day:-1,g:{},st:{}};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.g&&s.st)S=s}catch(e){}
+// saved data is only trusted once every part of it has the right shape
+const NAMED=new Set([...ITEMS,...RECIPES,...SOUNDS].map(x=>x.n)),num=x=>Number.isSafeInteger(x)?x:0;
+function tidy(s){const o={day:Number.isSafeInteger(s?.day)?s.day:-1,g:{},st:{}};for(const g of ORDER){const l=s?.g?.[g],t=s?.st?.[g];
+ if(Array.isArray(l))o.g[g]=l.slice(0,GAMES[g].max).filter(x=>g==='recipe'?Array.isArray(x)&&x.length<=16&&x.every(c=>c===''||c===null||c===0||Object.hasOwn(MATS,c)):NAMED.has(x));
+ if(t&&typeof t==='object')o.st[g]={p:0,w:0,s:0,b:0,l:-9,...Object.fromEntries(Object.keys(t).filter(k=>/^[a-z]$/.test(k)).map(k=>[k,num(t[k])]))}}return o}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.g&&s.st)S=tidy(s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.ACCT?.touch()};
 let day,ANS,cur=null,prac=null,replay={},shown=null,paint=null,draft=null,audio=null;
 function sync(){const d=dayNo();if(d!==day){day=d;ANS=answers(d);draft=null}if(S.day!==d){S.day=d;S.g={};save()}}
@@ -126,7 +131,7 @@ const setInv=v=>{inv=v;try{v?sessionStorage.setItem(IK,v):sessionStorage.removeI
 async function rpc(f,b){const r=await fetch(SERVER.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:SERVER.key,'Content-Type':'application/json'},body:JSON.stringify(b)});const t=await r.text();if(!r.ok){let m='';try{m=JSON.parse(t).message}catch(e){}throw Object.assign(new Error(m||'The server is not answering.'),{no:r.status>=400&&r.status<500})}return t?JSON.parse(t):null}
 const me=()=>window.ACCT?.me;
 // every finished game of today; the server keeps the first result it gets for each
-async function sendScores(){if(!me()?.name)return;const p=prac;prac=null;const L=ORDER.filter(g=>state(g)).map(g=>[g,guesses(g).length,state(g)==='won']);prac=p;const have=board?.find(x=>x.me)?.scores||[];for(const [g,n,w] of L)if(!have.some(x=>x[0]===day&&x[1]===g))await rpc('acct_score',{p_token:me().token,p_day:day,p_game:g,p_guesses:n,p_won:w})}
+async function sendScores(){if(!me()?.name)return;const p=prac;prac=null;const L=ORDER.filter(g=>state(g)).map(g=>[g,guesses(g).length,state(g)==='won']);prac=p;const have=board?.find(x=>x.me)?.scores||[];for(const [g,n,w] of L)if(!have.some(x=>x[0]===day&&x[1]===g))try{await rpc('acct_score',{p_token:me().token,p_day:day,p_game:g,p_guesses:n,p_won:w})}catch(e){if(!/wrong day|bad score/i.test(e.message))throw e}}
 async function load(){if(!me()?.name)return;board=await rpc('friend_board',{p_token:me().token,p_from:Math.max(0,day-6)});friends()}
 async function addFriend(n){n=n.trim().replace(/^@/,'');if(!n)note='Type a username first.';else try{const r=await rpc('friend_add',{p_token:me().token,p_name:n});if(r.error)note=r.error;else{await load();note=r.name+' added.'}}catch(e){note=e.message}friends()}
 function friends(){const el=$('friends');el.hidden=!ON||!window.ACCT?.ready;if(el.hidden||cur)return;const typed=$('fname')?.value||'';
@@ -143,6 +148,6 @@ function clock(){const m=Math.max(0,resetAt(dayNo()+1)-Date.now()),h=Math.floor(
 setInterval(()=>{if(dayNo()!==day&&!prac)draw();else clock()},20000);
 const hash=()=>{invited();const h=location.hash.slice(1);if(h==='account')ACCT.open(1);else if(/^party/.test(h))PARTY.open(h.slice(6),1);else if(GAMES[h]){if(h!==cur)open(h,1)}else if(!$('play').hidden)home(1)};addEventListener('hashchange',hash);addEventListener('popstate',hash);
 draw();friends();
-window.APP={$,esc,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
+window.APP={$,esc,tidy,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
 addEventListener('DOMContentLoaded',hash);
 }

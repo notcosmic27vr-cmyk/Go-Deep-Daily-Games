@@ -15,10 +15,14 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return send(405, { message: "POST only" });
   let sub: string, aud: string;
   try {
-    const { credential, nonce } = await req.json();
+    const text = await req.text();
+    if (text.length > 8192) throw new Error("too long");
+    const { credential, nonce } = JSON.parse(text);
     const { payload } = await jwtVerify(String(credential), keys, {
       issuer: ["https://accounts.google.com", "accounts.google.com"],
       algorithms: ["RS256"],
+      maxTokenAge: "10 minutes",
+      clockTolerance: 30,
     });
     if (!payload.exp || !nonce || payload.nonce !== nonce || typeof payload.aud !== "string" || !payload.sub) throw new Error("bad token");
     sub = payload.sub;
@@ -32,6 +36,7 @@ Deno.serve(async (req) => {
     headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify({ p_sub: sub, p_aud: aud }),
   });
-  const out = await r.json();
-  return r.ok ? send(200, out) : send(400, { message: out.message ?? "Could not sign in" });
+  if (r.ok) return send(200, await r.json());
+  console.error("acct_google", r.status, await r.text());
+  return send(400, { message: "Could not sign in. Try again." });
 });
