@@ -34,7 +34,7 @@ $('game').addEventListener('submit',async e=>{if(e.target.id!=='aname')return;e.
 let sure=false;
 $('game').addEventListener('click',async e=>{const b=e.target.closest('[data-acct]');if(!b||!on||!A)return;
  if(b.dataset.acct==='del'&&!sure){sure=true;b.textContent='Yes, delete it';say('This deletes your account, username and scores for good. Press again to confirm.',1);setTimeout(()=>{sure=false;if(b.isConnected)b.textContent='Delete account'},6000);return}
- const k=b.dataset.acct;if(k!=='out'&&k!=='del')return;b.disabled=true;clearTimeout(t);try{if(k==='out')await sync();await rpc(k==='out'?'acct_out':'acct_delete',{p_token:A.token})}catch(x){if(k==='del'){b.disabled=false;say(x.message,1);return}}
+ const k=b.dataset.acct;if(k!=='out'&&k!=='del')return;b.disabled=true;clearTimeout(t);try{if(k==='out')await sync();await(k==='out'?rpc('acct_out',{p_token:A.token}):rpc('acct_delete',{p_token:A.token,p_confirm:'delete my account'}))}catch(x){if(k==='del'){b.disabled=false;say(x.message,1);return}}
  A=null;sure=false;keep();mute=true;APP.setData(EMPTY());mute=false;APP.clear();label();APP.friends();window.google?.accounts?.id?.disableAutoSelect();msg=k==='out'?'Signed out. Your progress is safe in your account.':'Your account is deleted.';view()});
 addEventListener('focus',()=>{if(A)sync()});addEventListener('online',()=>{if(A)sync()});
 window.ACCT={open,touch,stop(){on=false},get me(){return A},ready:!!GID};label();APP.friends();addEventListener('DOMContentLoaded',()=>{if(A)sync()});
