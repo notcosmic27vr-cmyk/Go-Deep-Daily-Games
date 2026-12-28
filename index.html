@@ -6,36 +6,30 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="Go Deep Daily"><meta property="og:title" content="Go Deep Daily"><meta property="og:description" content="New Go Deep puzzles every day. Play with friends, or start a Boomshroom Party."><meta property="og:url" content="https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/"><meta property="og:image" content="https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#54789a"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/Jaro-Regular.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="fonts/Quantico-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css"></head>
+<link rel="preload" href="d/surface.webp" as="image" media="(min-width:641px)"><link rel="preload" href="d/surface-m.webp" as="image" media="(max-width:640px)"><link rel="stylesheet" href="style.css"></head>
 <body data-view="home">
 <div id="home">
 <header class="layer sky">
  <div class="wrap bar"><button class="btn" id="acct-btn">Sign in</button></div>
- <img class="p chicken" src="d/chicken.webp" alt="" width="172" height="284"><img class="p squid fly" src="d/squid.webp" alt="" width="339" height="238"><img class="p firefly fly b" src="d/firefly.webp" alt="" width="244" height="264">
- <div class="hills" aria-hidden="true"></div>
- <img class="p t1" src="d/pine.webp" alt="" width="331" height="528"><img class="p t2" src="d/tall.webp" alt="" width="290" height="528"><img class="p t3" src="d/oak.webp" alt="" width="289" height="528"><img class="p t4" src="d/pine.webp" alt="" width="331" height="528"><img class="p t5" src="d/tall.webp" alt="" width="290" height="528"><img class="p t6" src="d/pine.webp" alt="" width="331" height="528">
- <img class="p bush" src="d/bush.webp" alt="" width="264" height="178"><img class="p alpaca" src="d/alpaca.webp" alt="" width="199" height="396"><img class="p smush" src="d/smush.webp" alt="" width="226" height="182"><img class="p flower" src="d/flower.webp" alt="" width="122" height="246">
+ <div class="hills" aria-hidden="true"></div><div class="art land" aria-hidden="true"></div>
  <div class="wrap title"><h1><img src="logo.png" alt="Go Deep" width="640" height="412"><span>Daily</span></h1><p class="sign"><b id="dayn">Day 1</b><span id="when"></span></p></div>
 </header>
 <main>
 <section class="layer soil" aria-label="Today’s games">
- <div class="p vein v1"><img src="d/rock.webp" alt="" width="284" height="262" style="left:0px;top:38px;width:96px"><img src="d/copper.webp" alt="" width="246" height="220" style="left:62px;top:0px;width:104px"><img src="d/copper.webp" alt="" width="246" height="220" style="left:104px;top:66px;width:92px"><img src="d/rock.webp" alt="" width="284" height="262" style="left:44px;top:104px;width:74px"></div>
- <div class="p vein v2"><img src="d/rock.webp" alt="" width="284" height="262" style="left:74px;top:0px;width:92px"><img src="d/sulfur.webp" alt="" width="246" height="220" style="left:0px;top:34px;width:104px"><img src="d/sulfur.webp" alt="" width="246" height="220" style="left:78px;top:70px;width:88px"><img src="d/rock.webp" alt="" width="284" height="262" style="left:24px;top:112px;width:70px"></div>
- <div class="p dug k1"><img src="d/crate.webp" alt="" width="250" height="264" style="left:44px;width:112px"><img src="d/smush.webp" alt="" width="226" height="182" style="left:160px;width:64px"></div>
- <div class="p dug k2"><img src="d/wcrate.webp" alt="" width="258" height="264" style="left:58px;width:116px"><img src="d/lead.webp" alt="" width="246" height="220" style="left:170px;width:70px"></div>
+ <img class="side l" src="d/soil-l.webp" alt="" width="500" height="700"><img class="side r" src="d/soil-r.webp" alt="" width="500" height="700">
  <div class="wrap"><div class="tiles" id="tiles"></div>
  <button class="party" id="goparty"><img src="d/boom.webp" alt="" width="120" height="340"><span><b>Boomshroom Party</b><small>Live with friends. Name something that fits, pass it on, don’t be holding it when it blows.</small></span></button></div>
 </section>
 <section class="layer lush">
- <img class="p lamp" src="d/lamp.webp" alt="" width="372" height="396"><img class="p lamp two" src="d/lamp.webp" alt="" width="372" height="396"><img class="p spider" src="d/spider.webp" alt="" width="340" height="219"><img class="p frog" src="d/frog.webp" alt="" width="340" height="194"><img class="p bear" src="d/bear.webp" alt="" width="452" height="410"><img class="p cat" src="d/cattail.webp" alt="" width="154" height="320"><img class="p lrock" src="d/lrock.webp" alt="" width="434" height="194">
+ <div class="art roof" aria-hidden="true"></div><div class="art land" aria-hidden="true"></div>
  <div class="wrap"><section class="card" id="friends" hidden></section><section class="card" id="past" hidden></section></div>
 </section>
 <section class="layer mush">
- <img class="p big" src="d/big.webp" alt="" width="678" height="670"><img class="p pink" src="d/pink.webp" alt="" width="442" height="528"><img class="p jelly fly" src="d/jelly.webp" alt="" width="396" height="312"><img class="p shark fly b" src="d/shark.webp" alt="" width="602" height="554"><img class="p flat" src="d/flat.webp" alt="" width="434" height="260"><img class="p round" src="d/round.webp" alt="" width="302" height="164"><img class="p pointy" src="d/pointy.webp" alt="" width="236" height="302">
+ <div class="art roof" aria-hidden="true"></div><div class="art land" aria-hidden="true"></div>
  <div class="wrap"><section class="card how"><h2>How it works</h2><p>Everyone gets the same puzzles each day, and new ones arrive at midnight where you are. Fewer guesses means more points, up to 100 a game.</p><p>Streaks stay on this device unless you make a free account, which saves everything across your devices. Accounts, friend scores and party names are stored online.</p><p>Answers come from the Go Deep 0.1.7 game files. This is an unofficial fan site. <a href="https://notcosmic27vr-cmyk.github.io/Go-Deep-Tools/">More Go Deep tools</a></p></section></div>
 </section>
 </main></div>
-<main id="play" hidden><div class="scene" aria-hidden="true"><img src="d/pink.webp" alt="" width="442" height="528"><img src="d/lamp.webp" alt="" width="372" height="396"><img src="d/flat.webp" alt="" width="434" height="260"><img src="d/jelly.webp" alt="" width="396" height="312"></div>
+<main id="play" hidden><div class="art land" aria-hidden="true"></div>
 <div class="wrap"><nav class="top"><button class="btn quiet" id="home-btn">All games</button><span id="crumb"></span></nav><section class="card stage" id="game"></section></div></main>
 <script src="data.js"></script><script src="names.js"></script><script src="server.js"></script><script src="app.js"></script><script src="party.js"></script><script src="account.js"></script>
 </body></html>
