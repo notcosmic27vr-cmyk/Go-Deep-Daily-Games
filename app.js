@@ -15,7 +15,12 @@ const GAMES={
  sound:{n:'Sound',sub:'Name the noise',max:5,ic:'4',how:'What makes this sound in the game? Every wrong guess unlocks another clue.'}};
 const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
 for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAMES.item.ic=icOf('Iron Pickaxe');GAMES.recipe.ic=icOf('Crafting Table Tier 2');GAMES.picture.ic=icOf('Lantern');GAMES.sound.ic=icOf('Explosive Grenade');
-const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS.filter(x=>x.h)};
+const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
+// Outline took only items with a shape of their own until Dec 30 (day 2). Earlier days keep that list so their answers stay put
+const OWN_SHAPE=ITEMS.filter(x=>x.h),
+// items whose outlines can't be told apart
+TWINS=[['Iron Ingot','Lead Ingot','Bronze Ingot'],['Stone','Iron Nugget'],['Supply Crate Key','Bear Crate Key'],['Merit Token Tier 1','Merit Token Tier 2','Merit Token Tier 3','Merit Token Tier 4','Merit Token Tier 5'],['Copper Ore','Lead Ore'],['Iron Single Door','Stone Single Door'],['Iron Double Door','Stone Double Door']],
+twin=(x,y)=>x!==y&&TWINS.some(t=>t.includes(x)&&t.includes(y));
 
 // one shuffled run through each list, then a fresh shuffle
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -23,7 +28,7 @@ const shuf=(n,seed)=>{const r=rnd(seed),a=[...Array(n).keys()];for(let i=n-1;i>0
 const clash=(a,b)=>a.includes(b)||b.includes(a);
 // worked out day by day from the start, so an answer never comes back within 12 days
 const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={};let made=[];
-function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const L=LIST[g],u=used[g]||=[];let k=t,a;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(seen.some(s=>clash(s,a.n))||u.includes(a.n));out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
+function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const L=g==='outline'&&t<2?OWN_SHAPE:LIST[g],u=used[g]||=[];let k=t,a;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(seen.some(s=>clash(s,a.n))||u.includes(a.n));out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
 // a new day starts at 12am Eastern for everyone, summer time included
 const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);
 const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5};
@@ -94,7 +99,7 @@ const VIEW={
 riddle(a,l,s){const n=s?5:l.length+1;return `<ol class="clues">${a.c.map((c,i)=>`<li class="${i<n?'':'off'}">${i<n?esc(c):'Hidden clue'}</li>`).join('')}</ol>`+(s?end(cur,a,l,s):ask(0,'What am I?'))+wrong(a,l)},
 crafting(a,l,s){const f=a.g.map((c,i)=>c?i:-1).filter(i=>i>=0),o=shuf(f.length,a.n.length*57+a.n.charCodeAt(0)).map(i=>f[i]),n=s?f.length:Math.ceil(f.length*(l.length+1)/5),seen=new Set(o.slice(0,n));
  return `<div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map((c,i)=>!c?'<span class="sq e" role="img" aria-label="Empty"></span>':seen.has(i)?`<span class="sq" role="img" aria-label="${MATS[c][0]}" title="${MATS[c][0]}">${img(MATS[c][1])}</span>`:'<span class="sq e hid" role="img" aria-label="Hidden"></span>').join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What does it make?'))+wrong(a,l)},
-outline(a,l,s){const h=[typed(a),a.m.length?'Made from '+a.m.join(', ').toLowerCase()+'.':'It is not made from anything.',`Starts with ${a.n[0]}.`];return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Outline of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(0,'Type an item name'))+(s?'':h.slice(0,l.length).map(x=>`<p class="hint">Hint: ${esc(x)}</p>`).join(''))+wrong(a,l)},
+outline(a,l,s){const h=[typed(a),a.m.length?'Made from '+a.m.join(', ').toLowerCase()+'.':'It is not made from anything.',`Starts with ${a.n[0]}.`];return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Outline of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(0,'Type an item name'))+(s?'':h.slice(0,l.length).map(x=>`<p class="hint">Hint: ${esc(x)}</p>`).join('')+l.filter(n=>twin(n,a.n)).map(n=>`<p class="hint">${esc(n)} has this exact shape, but it is not today’s item.</p>`).join(''))+wrong(a,l)},
 item(a,l,s){return (s?end(cur,a,l,s):ask(ITEMS,'Type an item name'))+`<div>${l.map(n=>{const x=ITEMS.find(i=>i.n===n);return `<div class="guess"><h3>${img(x.i,'ic')}${esc(n)}</h3><div class="cells">${compare(x,a).map(c=>`<div class="cell ${c[1]}"><small>${c[0]}</small>${esc(c[2])}</div>`).join('')}</div></div>`}).reverse().join('')}</div>${l.length?key('Match','Partly right','No match. Arrows point to the answer: ↑ is higher or later, ↓ is lower or earlier'):''}`},
 recipe(a,l,s){const p=palette(a);if(!draft||draft.k!==a.k||draft.n!==l.length){const m=solved(l,a.g);draft={k:a.k,n:l.length,c:a.g.map((c,i)=>m[i]?c||'':'')}}if(!p.includes(paint)&&paint!=='')paint=p[0];
  const cols=`style="grid-template-columns:repeat(${a.w},max-content)"`;const lm=solved(l,a.g);
