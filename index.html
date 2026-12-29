@@ -9,21 +9,17 @@
 <link rel="stylesheet" href="style.css?v=28"></head>
 <body data-view="home">
 <div id="home">
-<header class="layer sky">
- <div class="wrap bar"><button class="btn" id="acct-btn">Sign in</button></div>
- <div class="wrap title"><h1><img src="logo.png" alt="Go Deep" width="640" height="412"><span>Daily</span></h1><p class="sign"><b id="dayn">Day 1</b><span id="when"></span></p><p class="new"><a href="whats-new.html" id="news" data-n="10">What’s new <span>Dec 29, 12:41 AM</span></a></p></div>
-</header>
+<header class="wrap head"><h1><img src="logo.png" alt="Go Deep" width="640" height="412"><span>Daily</span></h1>
+ <div class="today"><p id="dayn">Day 1</p><p id="when"></p><p class="new"><a href="whats-new.html" id="news" data-n="10">What’s new <span>Dec 29, 12:41 AM</span></a></p></div><button class="btn" id="acct-btn">Sign in</button></header>
 <main>
-<section class="layer soil" aria-label="Today’s games">
- <div class="wrap"><div class="tiles" id="tiles"></div>
- <button class="party" id="goparty"><img src="d/boom.webp" alt="" width="120" height="340"><span><b>Boomshroom Party</b><small>Live with friends. Name something that fits, pass it on, don’t be holding it when it blows.</small></span></button></div>
-</section>
-<section class="layer lush">
- <div class="wrap"><section class="card" id="friends" hidden></section><section class="card" id="past" hidden></section></div>
-</section>
-<section class="layer mush">
- <div class="wrap"><section class="card"><h2>Suggestions</h2><form id="idea"><label for="ideatext" class="lede" id="idealead">Sign in to send a suggestion.</label><textarea id="ideatext" class="txt" rows="3" maxlength="500" hidden></textarea><button class="btn go">Sign in with Google</button><p class="msg" id="ideamsg" role="status"></p></form></section><section class="card how"><h2>How it works</h2><p>Everyone gets the same puzzles each day, and new ones arrive for everyone at 12am Eastern time (midnight). Fewer guesses means more points, up to 100 a game.</p><p>Streaks stay on this device unless you sign in with Google, which saves everything across your devices. On the site, only friends you accept can see your scores and guesses. Guesses stay hidden until you finish the same game.</p><p>Answers come from the Go Deep 0.1.7 game files. This is an unofficial fan site. <a href="https://notcosmic27vr-cmyk.github.io/Go-Deep-Tools/">More Go Deep tools</a>. <a href="privacy.html">Privacy policy</a></p></section></div>
-</section>
+<section class="wrap" id="tiles" aria-label="Today’s games"></section>
+<button class="scene" id="goparty"><picture><source media="(max-width:640px)" srcset="d/party-m.webp" width="960" height="750"><img src="d/party.webp" alt="" width="1600" height="900"></picture><span class="wrap"><b>Boomshroom Party</b><small>A live game for 2 to 10 friends. Name something that fits, then pass it on before it blows</small><i class="btn go">Play with friends</i></span></button>
+<div class="wrap">
+<section class="part" id="friends" hidden></section>
+<section class="part" id="past" hidden></section>
+<section class="part"><h2>Suggestions</h2><div><form id="idea"><label for="ideatext" class="lede" id="idealead">Sign in to send a suggestion.</label><textarea id="ideatext" class="txt" rows="3" maxlength="500" hidden></textarea><button class="btn go">Sign in with Google</button><p class="msg" id="ideamsg" role="status"></p></form></div></section>
+<section class="part how"><h2>How it works</h2><div><p>Everyone gets the same puzzles each day, and new ones arrive for everyone at 12am Eastern time (midnight). Fewer guesses means more points, up to 100 a game.</p><p>Streaks stay on this device unless you sign in with Google, which saves everything across your devices. On the site, only friends you accept can see your scores and guesses. Guesses stay hidden until you finish the same game.</p><p>Answers come from the Go Deep 0.1.7 game files. This is an unofficial fan site. <a href="https://notcosmic27vr-cmyk.github.io/Go-Deep-Tools/">More Go Deep tools</a>. <a href="privacy.html">Privacy policy</a></p></div></section>
+</div>
 </main></div>
 <main id="play" hidden>
 <div class="wrap"><nav class="top"><button class="btn quiet" id="home-btn">All games</button><span id="crumb"></span></nav><section class="card stage" id="game"></section></div></main>

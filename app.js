@@ -51,10 +51,14 @@ function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
 
-function tiles(){const old=shown!==null&&shown!==day;$('tiles').innerHTML=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;const c=COLOR[g]||['var(--g2)','var(--g6)','var(--g1)'];
- return `<button class="tile ${COLOR[g]?'main':''}" data-g="${g}" style="--c:${c[0]};--i:${c[1]};--e:${c[2]}">${img(GAMES[g].ic)}<span><b>${GAMES[g].n}</b><span>${s==='won'?`Solved in ${l}`:s?'Out of guesses':l?`${GAMES[g].max-l} guesses left`:GAMES[g].sub}</span></span></button>`}).join('')
+// the next game you have not finished is the big one, the rest are a list
+function tiles(){const old=shown!==null&&shown!==day,L=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;return {g,s,l,c:COLOR[g]||['#64788f','#fff','#3b4a5c']}});
+ const next=L.find(x=>!x.s&&x.l)||L.find(x=>!x.s),sum=L.reduce((t,x)=>t+(x.s==='won'?worth(x.g,x.l,true):0),0),won=L.filter(x=>x.s==='won').length;
+ const big=next?`<button class="tile next" data-g="${next.g}" style="--c:${next.c[0]};--i:${next.c[1]}">${img(GAMES[next.g].ic)}<span><b>${GAMES[next.g].n}</b><span>${next.l?`${GAMES[next.g].max-next.l} guesses left`:GAMES[next.g].sub}</span></span><i>${next.l?'Keep going':'Play'}</i></button>`
+  :`<div class="tile next done" style="--c:#1b664d;--i:#fff"><span><b>${old?'That day is done':'Done for today'}</b><span>${won} of ${L.length} solved</span></span><strong>${sum}<small> points</small></strong></div>`;
+ $('tiles').innerHTML=big+`<div class="list">${L.filter(x=>x!==next).map(({g,s,l,c})=>`<button class="tile" data-g="${g}" style="--c:${c[0]}"><u>${img(GAMES[g].ic)}</u><span><b>${GAMES[g].n}</b><span>${s==='won'?`Solved in ${l}`:s?'Out of guesses':l?`${GAMES[g].max-l} guesses left`:GAMES[g].sub}</span></span><i class="${s||'open'}">${s?(s==='won'?worth(g,l,true):0):'Play'}</i></button>`).join('')}</div>`
  const n=old?shown:day;$('dayn').textContent='Day '+(n+1);
- $('past').hidden=day<1;if(day>0)$('past').innerHTML=`<h2>Time machine</h2><p class="lede">Missed a day? Replay it. Old days don’t count towards your streak or score.</p><div class="days">${Array.from({length:Math.min(7,day+1)},(_,i)=>day-i).map(d=>`<button class="btn" data-d="${d}" aria-pressed="${d===n}">${d===day?'Today':'Day '+(d+1)}</button>`).join('')}</div>`}
+ $('past').hidden=day<1;if(day>0)$('past').innerHTML=`<h2>Time machine</h2><div><p class="lede">Missed a day? Replay it. Old days don’t count towards your streak or score.</p><div class="days">${Array.from({length:Math.min(7,day+1)},(_,i)=>day-i).map(d=>`<button class="btn" data-d="${d}" aria-pressed="${d===n}">${d===day?'Today':'Day '+(d+1)}</button>`).join('')}</div></div>`}
 
 function ask(names,ph){return `<div class="ask"><input id="q" class="txt" type="text" placeholder="${ph}" aria-label="${ph}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="opts"><ul id="opts" role="listbox" hidden></ul><p class="msg" id="msg" role="status"></p></div>`}
 function wire(list){const q=$('q'),o=$('opts');if(!q)return;const g=cur,used=guesses(g);let hit=[],on=0,moved=0;
