@@ -1,4 +1,4 @@
-// Discord bot for the site owner. It has no server of its own: Discord calls this function for /stats and /rooms, and the database calls it when something happens.
+// Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
 // Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers or alerts.
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
@@ -16,7 +16,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; suggest?: string };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => won ? `${n}/${GAMES[g][1]}, ${points(g, n, won)} points` : "missed, 0 points";
@@ -26,17 +26,18 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, suggest: old!.suggest } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "0": {}, "1": {} } }); // can be added to a server, or to the owner's own account
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }]);
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
+    ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
   // can it see the channels it posts in, and is the role to ping in that server?
   const look = async (id?: string) => { if (!id) return null; try { const ch = await discord(`/channels/${id}`); return { name: ch.name, role: (await discord(`/guilds/${ch.guild_id}/roles`)).some((x: { id: string }) => x.id === c.ping) }; } catch (x) { return String(x).slice(0, 160); } };
   await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
   await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
   // deno-lint-ignore no-explicit-any
-  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores) });
+  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), suggest: await look(c.suggest?.split("/")[1]) });
 }
 async function send(c: Conf, content: string, ping?: string, to?: string) {
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
@@ -51,6 +52,12 @@ function line(e: any) {
   if (e.kind === "party") return `💥 Boomshroom game over. ${(i.players ?? []).map((p: any) => `${p.won ? "👑 " : ""}**${safe(p.name)}** ${p.points}`).join(", ")}`;
   return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
+// one suggestion as a message. suggest is "server/channel". The buttons only change this message: nobody is told
+const IDEA: Record<string, [string, number]> = { new: ["Not reviewed", 0xffb02e], accepted: ["Accepted", 0x5fd0a8], denied: ["Denied", 0x99383a], done: ["Implemented", 0x5865f2] };
+const plain = (s: string) => s.replace(/([\\*_~`|>#\[\]()<:@\-.!])/g, "\\$1");
+// deno-lint-ignore no-explicit-any
+const ideaCard = (d: any) => ({ embeds: [{ title: `Suggestion ${d.id}`, description: plain(d.text), color: IDEA[d.status][1], footer: { text: `From ${d.name ?? "a guest"}. ${IDEA[d.status][0]}` } }], allowed_mentions: { parse: [] },
+  components: [{ type: 1, components: ([["accepted", "Accept", 3], ["denied", "Deny", 4], ["done", "Implemented", 1]] as [string, string, number][]).map(([to, label, style]) => ({ type: 2, style, label, custom_id: `idea:${to}:${d.id}`, disabled: d.status === to })) }] });
 async function alerts() {
   const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
   const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
@@ -67,6 +74,10 @@ async function alerts() {
       const m = await rpc("bot_room", { p_room: e.info.room }); if (!m) return; // its first message has not gone out yet
       try { await discord(`/channels/${m.channel}/messages/${m.message}`, "PATCH", { content: `🔒 **${safe(m.name)}**’s Boomshroom lobby is closed.`, allowed_mentions: { parse: [] } }); } catch (x) { if (!/ 404 /.test(String(x))) throw x; }
       await rpc("bot_room", { p_room: e.info.room, p_forget: true }); await done([e.id]);
+    }); }
+    else if (e.kind === "idea") { await attempt(flush); await attempt(async () => {
+      const d = await rpc("bot_idea", { p_id: e.info.id }); if (d && c.suggest) { const m = await discord(`/channels/${c.suggest.split("/")[1]}/messages`, "POST", ideaCard(d)); await rpc("bot_idea", { p_id: d.id, p_link: `${c.suggest}/${m.id}` }); }
+      await done([e.id]);
     }); }
     else { const t = e.info ? line(e) : "", where = e.kind === "score" ? c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }
@@ -89,6 +100,15 @@ async function command(req: Request, body: string) {
   const say = (d: unknown) => json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...(d as object) } });
   const hush = opt("private") === true;
   if (!mine) return say({ content: "Only the owner of Go Deep Daily can use this." });
+  if (i.type === 3) {
+    const [, to, id] = String(i.data?.custom_id).match(/^idea:(accepted|denied|done):(\d{1,15})$/) ?? []; if (!to) return say({ content: "That button does not work anymore." });
+    const d = await rpc("bot_idea", { p_id: Number(id), p_status: to }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
+  }
+  if (i.data?.name === "suggestions" || i.data?.name === "accepted") {
+    const fresh = i.data.name === "suggestions", r = await rpc("bot_ideas", { p_status: fresh ? "new" : "accepted" }); let text = "", shown = 0;
+    for (const d of r.list) { const t = `**${d.id}.** ${plain(d.text.length > 150 ? d.text.slice(0, 150) + "…" : d.text).replace(/\n+/g, " ")}\n${safe(d.name ?? "Guest")}${d.link ? ` · [Open](https://discord.com/channels/${d.link})` : ""}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
+    return say({ flags: hush ? 64 : 0, embeds: [{ title: fresh ? "Not reviewed yet" : "Accepted, not implemented yet", color: IDEA[fresh ? "new" : "accepted"][1], description: text.trim() || (fresh ? "Nothing to review." : "Nothing left to implement."), footer: r.total > shown ? { text: `Showing the oldest ${shown} of ${r.total}` } : undefined }] });
+  }
   if (i.data?.name === "rooms") {
     const all = await rpc("bot_lobbies"); let text = "", left = 0;
     for (const r of all) {

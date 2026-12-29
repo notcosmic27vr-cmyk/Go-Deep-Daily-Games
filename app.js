@@ -156,7 +156,7 @@ const hash=()=>{invited();const h=location.hash.slice(1);if(h==='account')ACCT.o
 draw();friends();
 // ---- new versions load by themselves, but never in the middle of a live party or while you are typing ----
 const VER=new URL(document.currentScript.src).searchParams.get('v');let newer=false;
-const calm=()=>!window.PARTY?.busy&&!['INPUT'].includes(document.activeElement?.tagName)&&!$('fname')?.value;
+const calm=()=>!window.PARTY?.busy&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)&&!$('fname')?.value&&!$('ideatext')?.value;
 async function fresh(){if(!newer)try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).v;newer=!!v&&Number(v)>Number(VER)}catch(e){return}
  if(!newer||!calm())return;try{if(Date.now()-(+sessionStorage.getItem('gd-fresh')||0)<6e4)return;sessionStorage.setItem('gd-fresh',Date.now())}catch(e){return}location.reload()}
 setTimeout(fresh,1500);setInterval(()=>{if(!document.hidden)fresh()},12e4);addEventListener('focus',fresh);addEventListener('pageshow',e=>{if(e.persisted)fresh()});
