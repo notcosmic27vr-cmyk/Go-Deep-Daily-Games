@@ -24,9 +24,9 @@ const clash=(a,b)=>a.includes(b)||b.includes(a);
 // worked out day by day from the start, so an answer never comes back within 12 days
 const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={};let made=[];
 function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const L=LIST[g],u=used[g]||=[];let k=t,a;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(seen.some(s=>clash(s,a.n))||u.includes(a.n));out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
-// a new day starts at 12pm Eastern for everyone, summer time included
+// a new day starts at 12am Eastern for everyone, summer time included
 const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);
-const resetAt=n=>{const t=Date.UTC(2026,11,28+n,16);return nyHour(t)===12?t:t+36e5};
+const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5};
 const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);if(resetAt(n+1)<=now)n++;else if(resetAt(n)>now)n--;return Math.max(0,n)};
 
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
