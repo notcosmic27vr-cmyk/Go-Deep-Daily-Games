@@ -1,0 +1,59 @@
+-- Made by topics.js. Complete topic lists, and answers understood the way people type them: other names, missing words and typos.
+create extension if not exists fuzzystrmatch with schema extensions;
+alter table public.party_cats add column if not exists also text[] not null default '{}'; -- right answers that are never shown as hints
+alter table public.party_rooms add column if not exists live text not null default encode(extensions.gen_random_bytes(12),'hex'); -- the channel for live typing, only told to people in the room
+alter table public.party_rooms add column if not exists game int not null default 0; -- counts up with every rematch, for new outfits
+create table if not exists public.party_alias(alias text not null, name text not null, primary key(alias,name));
+alter table public.party_alias enable row level security; revoke all on public.party_alias from public, anon, authenticated;
+create or replace function public.party_words(t text) returns text[] language sql immutable set search_path='' as $$
+  select coalesce(array_agg(case when length(w)>3 and w like '%s' and w not like '%ss' then left(w,-1) else w end order by i),'{}') from regexp_split_to_table(regexp_replace(lower(t),'\m(tier|level|lvl|t)\s*(\d)',' tier \2 ','g'),'[^a-z0-9]+') with ordinality x(w,i) where w<>'' and w<>all(array['a','an','the','of','with','some','item','block','blocks']) $$;
+-- 1 the exact name, 2 another name for it, 3 part of the name, 4 a typo. vague: fits several things
+create or replace function public.party_match(p_cat int,p_text text,p_used text[],out name text,out vague boolean) language plpgsql stable set search_path='' as $$
+declare a text:=public.party_norm(p_text); l text[]; w text[]:=public.party_words(p_text); d text:=regexp_replace(a,'[^0-9]','','g'); m int:=case when length(a)<4 then 0 when length(a)<7 then 1 when length(a)<12 then 2 else 3 end; hits text[]; begin
+  vague:=false; if a='' then return; end if;
+  select c.names||c.also into l from public.party_cats c where c.id=p_cat;
+  select x into name from unnest(l) x where public.party_norm(x)=a limit 1; if name is not null then return; end if;
+  select s.name into name from public.party_alias s where s.alias in(a,regexp_replace(a,'s$','')) and s.name=any(l) order by public.party_norm(s.name)=any(p_used), s.name limit 1; if name is not null then return; end if;
+  if exists(select 1 from public.party_cats c, unnest(c.names||c.also) x where public.party_norm(x)=a) then return; end if;
+  if cardinality(w)>0 then
+    select array_agg(x order by public.party_norm(x)=any(p_used), i) into hits from unnest(l) with ordinality q(x,i), lateral (select public.party_words(x) k, public.party_words(regexp_replace(x,' Tier \d$','')) h) z where w<@z.k and z.h[cardinality(z.h)]=any(w);
+    if cardinality(hits)=1 or (cardinality(hits)>1 and cardinality(w)>1) then name:=hits[1]; return; elsif cardinality(hits)>1 then vague:=true; return; end if;
+  end if;
+  if m>0 and length(a)<40 then
+    select q.name into name from (select x as name, public.party_norm(x) k from unnest(l) x union all select s.name,s.alias from public.party_alias s where s.name=any(l)) q
+      where abs(length(q.k)-length(a))<=m and regexp_replace(q.k,'[^0-9]','','g')=d and extensions.levenshtein(a,q.k)<=least(m,greatest(1,length(q.k)/4)) order by extensions.levenshtein(a,q.k), left(q.k,1)<>left(a,1), q.name limit 1;
+  end if; end $$;
+create or replace function public.party_answer(p_room text,p_secret text,p_text text) returns json language plpgsql security definer set search_path='' as $$
+declare k int:=public.party_me(p_room,p_secret); r public.party_rooms; a text; v json; say text; ns text[]; nm text; vg boolean; b timestamptz; nx int; begin
+  perform public.party_tick(p_room); select * into r from public.party_rooms where code=p_room for update;
+  if r.status='play' and r.turn=k and now()>=r.open_at then
+    select g.name,g.vague into nm,vg from public.party_match(r.cat,left(p_text,60),r.used) g; a:=public.party_norm(nm);
+    if nm is null then say:=case when vg then 'Which one? Be more specific.' else 'That does not fit. Try another.' end;
+    elsif a=any(r.used) then say:='Someone already said that.';
+    else
+      select names into ns from public.party_cats where id=r.cat;
+      nx:=public.party_next(p_room,k); b:=greatest(r.boom_at,now()+public.party_floor(r.topic));
+      update public.party_players set points=points+1,said=nm where room=p_room and n=k;
+      update public.party_rooms set used=used||a,last=json_build_object('kind','ok','who',k,'said',nm),turn=nx,boom_at=b,seq=seq+1,touched=now() where code=p_room;
+      if not exists(select 1 from unnest(ns) x where public.party_norm(x)<>all(r.used||a)) or not exists(select 1 from public.party_players where room=p_room and playing and hearts>0 and said is null) then
+        perform public.party_deal(p_room,nx,4); update public.party_rooms set boom_at=b+interval '4 seconds' where code=p_room;
+      end if;
+    end if;
+  elsif r.status='play' and r.turn<>k then say:='It is not your turn.'; end if;
+  v:=public.party_view(p_room,k); return json_build_object('view',v,'say',say); end $$;
+create or replace function public.party_view(p_room text,p_me integer) returns json language sql stable set search_path='' as $$
+  select json_build_object('room',r.code,'status',r.status,'host',r.host,'me',p_me,'seq',r.seq,'turn',r.turn,'winner',r.winner,'last',r.last,'topic',r.topic,'live',r.live,'game',r.game,
+    'wait',greatest(0,extract(epoch from r.open_at-now())),'prompt',(select prompt from public.party_cats where id=r.cat),
+    'typing',(select p.typing from public.party_players p where p.room=r.code and p.n=r.turn and r.status='play'),
+    'players',(select json_agg(json_build_object('n',p.n,'name',p.name,'hearts',p.hearts,'points',p.points,'playing',p.playing,'said',p.said,'away',p.seen<now()-interval '12 seconds') order by p.n) from public.party_players p where p.room=r.code))
+  from public.party_rooms r where r.code=p_room $$;
+revoke all on function public.party_words(text),public.party_match(int,text,text[]) from public, anon, authenticated;
+create or replace function public.party_start(p_room text,p_secret text) returns json language plpgsql security definer set search_path='' as $$
+declare k int:=public.party_me(p_room,p_secret); r public.party_rooms; begin
+  perform public.party_tick(p_room); select * into r from public.party_rooms where code=p_room for update;
+  if r.status='play' then return public.party_view(p_room,k); end if;
+  if r.host<>k then raise exception 'Only the host can start'; end if;
+  if (select count(*) from public.party_players where room=p_room)<2 then raise exception 'You need at least 2 players'; end if;
+  update public.party_players set hearts=2,points=0,playing=true where room=p_room;
+  update public.party_rooms set status='play',winner=null,last=null,topic=0,game=game+(r.status='over')::int,touched=now() where code=p_room;
+  perform public.party_deal(p_room,(select n from public.party_players where room=p_room order by random() limit 1),4); return public.party_view(p_room,k); end $$;
