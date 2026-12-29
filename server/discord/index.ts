@@ -29,7 +29,7 @@ async function setup() {
   const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "0": {}, "1": {} } }); // can be added to a server, or to the owner's own account
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [0, 1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }] }]);
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [0, 1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }]);
   await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
   await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
   // deno-lint-ignore no-explicit-any
@@ -80,9 +80,10 @@ async function signed(req: Request, body: string, key: string) {
 async function command(req: Request, body: string) {
   const c = await conf(); if (!c || !await signed(req, body, c.key)) return new Response("bad signature", { status: 401 });
   const i = JSON.parse(body); if (i.type === 1) return json({ type: 1 });
-  const mine = (i.member?.user ?? i.user)?.id === c.owner, text = String(i.data?.options?.[0]?.value ?? "").trim().replace(/^@/, "").slice(0, 16);
+  const mine = (i.member?.user ?? i.user)?.id === c.owner, opt = (n: string) => i.data?.options?.find((o: { name: string }) => o.name === n)?.value, text = String(opt("username") ?? "").trim().replace(/^@/, "").slice(0, 16);
   if (i.type === 4) return json({ type: 8, data: { choices: mine ? (await rpc("bot_names", { p_text: text })).map((n: string) => ({ name: n, value: n })) : [] } });
   const say = (d: unknown) => json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...(d as object) } });
+  const hush = opt("private") === true;
   if (!mine) return say({ content: "Only the owner of Go Deep Daily can use this." });
   const s = await rpc("bot_stats", { p_name: text });
   if (!s) { const n = await rpc("bot_names", { p_text: text }); return say({ content: `Nobody is called ${safe(text)}.` + (n.length ? ` Did you mean ${n.slice(0, 8).map(safe).join(", ")}?` : "") }); }
@@ -90,7 +91,7 @@ async function command(req: Request, body: string) {
   // deno-lint-ignore no-explicit-any
   const today = s.today.map((g: any) => `${g.won ? "✅" : "❌"} ${GAMES[g.game][0]}: ${result(g.game, g.guesses, g.won)}`).join("\n") || "Nothing finished yet";
   const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value).slice(0, 1000), inline });
-  return say({ embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern)), f("Today", today, false), f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)], footer: { text: "Times are Eastern" } }] });
+  return say({ flags: hush ? 64 : 0, embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), ...(hush ? [f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern))] : []), f("Today", today, false), ...(hush ? [f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)] : [])], footer: hush ? { text: "Times are Eastern" } : undefined }] });
 }
 Deno.serve(async (req) => {
   try {
