@@ -1,0 +1,88 @@
+// Discord bot for the site owner. It has no server of its own: Discord calls this function for /stats, and the database calls it when something happens.
+// Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers or alerts.
+const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
+const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
+const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5] };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+// names are typed by players, so nothing in them may turn into formatting, links or pings
+const safe = (s: unknown) => String(s ?? "").slice(0, 40).replace(/([\\*_~`|>#\[\]()<:@\-.!])/g, "\\$1");
+const rpc = async (f: string, b: unknown = {}) => {
+  const r = await fetch(`${BASE}/rest/v1/rpc/${f}`, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(b) });
+  if (!r.ok) throw new Error(f + " " + r.status + " " + (await r.text()).slice(0, 200));
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+};
+const discord = async (path: string, method = "GET", body?: unknown) => {
+  const r = await fetch(API + path, { method, headers: { Authorization: "Bot " + TOKEN(), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
+  return r.status === 204 ? null : r.json();
+};
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number };
+const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
+const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
+const result = (g: string, n: number, won: boolean) => won ? `${n}/${GAMES[g][1]}, ${points(g, n, won)} points` : "missed, 0 points";
+
+async function setup() {
+  if (!TOKEN()) return json({ ok: false, say: "DISCORD_TOKEN is not set yet." });
+  const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=0` });
+  if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
+  const a = await discord("/applications/@me");
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, dm: old?.app === a.id ? old!.dm : undefined };
+  await rpc("bot_conf", { p_set: JSON.stringify(c) });
+  await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1], integration_types: [0], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }] }]);
+  await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
+  await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
+  return link(c.app);
+}
+async function send(c: Conf, content: string) {
+  if (!c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
+  await discord(`/channels/${c.dm}/messages`, "POST", { content: content.slice(0, 1990), allowed_mentions: { parse: [] }, flags: 4 });
+}
+// deno-lint-ignore no-explicit-any
+function line(e: any) {
+  const i = e.info;
+  if (e.kind === "lobby") return `🍄 **${safe(i.name)}** made a Boomshroom lobby. Code **${safe(i.room)}**: <${SITE}#party-${encodeURIComponent(i.room)}>`;
+  // deno-lint-ignore no-explicit-any
+  if (e.kind === "party") return `💥 Boomshroom game over. ${(i.players ?? []).map((p: any) => `${p.won ? "👑 " : ""}**${safe(p.name)}** ${p.points}`).join(", ")}`;
+  return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
+}
+async function alerts() {
+  const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
+  const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
+  // deno-lint-ignore no-explicit-any
+  const good = list.filter((e: any) => e.info), text = good.map(line);
+  while (text.length) { let m = text.shift()!; while (text.length && m.length + text[0].length < 1900) m += "\n" + text.shift(); await send(c, m); }
+  // deno-lint-ignore no-explicit-any
+  await rpc("bot_done", { p_ids: list.map((e: any) => e.id) }); return json({ ok: true });
+}
+const hex = (s: string) => new Uint8Array((s.match(/../g) ?? []).map((x) => parseInt(x, 16)));
+async function signed(req: Request, body: string, key: string) {
+  try {
+    const t = req.headers.get("x-signature-timestamp")!, sig = hex(req.headers.get("x-signature-ed25519")!);
+    if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+    const k = await crypto.subtle.importKey("raw", hex(key), { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify("Ed25519", k, sig, new TextEncoder().encode(t + body));
+  } catch { return false; }
+}
+async function command(req: Request, body: string) {
+  const c = await conf(); if (!c || !await signed(req, body, c.key)) return new Response("bad signature", { status: 401 });
+  const i = JSON.parse(body); if (i.type === 1) return json({ type: 1 });
+  const mine = (i.member?.user ?? i.user)?.id === c.owner, text = String(i.data?.options?.[0]?.value ?? "").trim().replace(/^@/, "").slice(0, 16);
+  if (i.type === 4) return json({ type: 8, data: { choices: mine ? (await rpc("bot_names", { p_text: text })).map((n: string) => ({ name: n, value: n })) : [] } });
+  const say = (d: unknown) => json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...(d as object) } });
+  if (!mine) return say({ content: "Only the owner of Go Deep Daily can use this." });
+  const s = await rpc("bot_stats", { p_name: text });
+  if (!s) { const n = await rpc("bot_names", { p_text: text }); return say({ content: `Nobody is called ${safe(text)}.` + (n.length ? ` Did you mean ${n.slice(0, 8).map(safe).join(", ")}?` : "") }); }
+  const a = s.a, when = (t: string | null) => t ? t.slice(0, 16).replace("T", " ") : "never";
+  // deno-lint-ignore no-explicit-any
+  const today = s.today.map((g: any) => `${g.won ? "✅" : "❌"} ${GAMES[g.game][0]}: ${result(g.game, g.guesses, g.won)}`).join("\n") || "Nothing finished yet";
+  const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value).slice(0, 1000), inline });
+  return say({ embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern)), f("Today", today, false), f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)], footer: { text: "Times are Eastern" } }] });
+}
+Deno.serve(async (req) => {
+  try {
+    if (req.method === "GET") return new URL(req.url).searchParams.has("setup") ? await setup() : json({ ok: true });
+    if (req.method !== "POST") return json({ ok: false }, 405);
+    const body = await req.text(); if (body.length > 20000) return json({ ok: false }, 413);
+    return req.headers.has("x-signature-ed25519") ? await command(req, body) : await alerts();
+  } catch (e) { console.error(String(e)); return json({ ok: false, say: "Something went wrong. The function log has the details." }, 500); }
+});
