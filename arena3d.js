@@ -3,7 +3,7 @@
 // The camera matches party.js (CAM), so names and speech bubbles stay where they were. Without WebGL the flat picture stays.
 window.A3D=(()=>{
 let ready=null,failed=false,R,meta,cave,sc,cam,holder=null,players={},ball,ballAt=null,from=null,moved=0,raf=0,last=0;
-const bins={},geos={};
+const geos={};
 const script=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
 const bytes=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.arrayBuffer()});
 const load=()=>ready||=(async()=>{await script('d/3d/three.min.js');meta=await(await fetch('d/3d/meta.json')).json();cave=await bytes('d/3d/cave.bin');
@@ -13,16 +13,13 @@ function geometry(pos,col,ix){const g=new THREE.BufferGeometry();g.setAttribute(
 /* scenery: n x 3 int16 positions then n x 3 byte colours, three vertices to a face */
 function prop(name){if(geos[name])return geos[name];const m=meta.cave[name],q=new Int16Array(cave,m.o,m.n*3),k=new Uint8Array(cave,m.o+m.n*6,m.n*3),pos=new Float32Array(m.n*3),col=new Float32Array(m.n*3);
  for(let i=0;i<m.n*3;i++){pos[i]=q[i]/32767*m.s;col[i]=Math.pow(Math.pow(k[i]/255,.85),2.2)}return geos[name]=geometry(pos,col)}
-/* one piece of a Yeep, the same files as the dress-up page */
-function part(id,body,eye){const m=meta.mesh[id]||meta.base,b=bins[id],n=m.n,q=new Int16Array(b,0,n*3),ix=new Uint16Array(b,n*6,(m.b-n*9)/2),k=new Uint8Array(b,m.b-n*3),pos=new Float32Array(n*3),col=new Float32Array(n*3);
- for(let i=0;i<n;i++){pos[i*3]=q[i*3]/32767*m.s+m.c[0];pos[i*3+1]=q[i*3+2]/32767*m.s+m.c[2];pos[i*3+2]=q[i*3+1]/32767*m.s+m.c[1];
-  let c=[k[i*3]/255,k[i*3+1]/255,k[i*3+2]/255];if(id==='base'){const near=(r,g,bl,t)=>Math.abs(k[i*3]-r)<t&&Math.abs(k[i*3+1]-g)<t&&Math.abs(k[i*3+2]-bl)<t;
-   if(near(61,86,149,3)){const x=lin(body);c=[x.r,x.g,x.b]}else{const f=near(13,45,157,4)?1:near(59,16,1,4)?.55:near(127,57,24,4)?.85:0;if(f){const e=new THREE.Color(eye);const x=new THREE.Color(Math.min(1,e.r*f*1.25),Math.min(1,e.g*f*1.25),Math.min(1,e.b*f*1.25)).convertSRGBToLinear();c=[x.r,x.g,x.b]}}}
-  col.set(c,i*3)}
- const t=new Uint16Array(ix.length);for(let i=0;i<ix.length;i+=3){t[i]=ix[i];t[i+1]=ix[i+2];t[i+2]=ix[i+1]}return geometry(pos,col,t)}
-const need=ids=>Promise.all(ids.map(async id=>{bins[id]||=await bytes(`d/3d/${id}.bin`)}));
-// a dark rim, as the game draws its characters
-let rim;const outline=g=>{rim||=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{w:{value:.0065}},vertexShader:'uniform float w;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*w,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(.012,.004,.02,1.);}'});return new THREE.Mesh(g,rim)};
+const picture=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
+// gives a drawing the light of this clearing: its colour, shade towards the ground and the mushrooms' glow along the edges
+function lit(img,seed){const [ground,,g1,g2]=LOOKS[seed%6],W=img.width,H=img.height,canvas=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c},out=canvas(),x=out.getContext('2d'),over=(mode,fill)=>{x.globalCompositeOperation=mode;x.fillStyle=fill;x.fillRect(0,0,W,H)};
+ x.drawImage(img,0,0);over('multiply','#d9c6e6');over('soft-light',ground);x.globalCompositeOperation='destination-in';x.drawImage(img,0,0);
+ const g=x.createLinearGradient(0,H*.45,0,H*.94);g.addColorStop(0,ground+'00');g.addColorStop(1,ground+'b0');over('source-atop',g);
+ for(const [colour,dx] of [[g1,5],[g2,-5]]){const e=canvas(),y=e.getContext('2d');y.drawImage(img,0,0);y.globalCompositeOperation='source-in';y.fillStyle=colour;y.fillRect(0,0,W,H);y.globalCompositeOperation='destination-out';y.drawImage(img,dx,4);x.globalCompositeOperation='source-atop';x.globalAlpha=.6;x.drawImage(e,0,0);x.globalAlpha=1}
+ return out}
 let blobTex;function blob(){if(!blobTex){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,6,64,64,62);g.addColorStop(0,'rgba(0,0,0,.75)');g.addColorStop(.55,'rgba(0,0,0,.42)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);blobTex=new THREE.CanvasTexture(c)}
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.02;m.renderOrder=1;return m}
 const rng=s=>()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
@@ -56,23 +53,26 @@ let sized='';
 function size(){const w=holder.clientWidth,h=holder.clientHeight,i=tall()?1:0,key=w+'x'+h+'x'+i;if(key===sized||!w||!h)return;sized=key;const c=CAMS[i],p=c.p*Math.PI/180;
  R.setPixelRatio(Math.min(devicePixelRatio||1,1.6));R.setSize(w,h,false);cam=new THREE.PerspectiveCamera(c.f,w/h,1,140);cam.position.set(0,30*Math.sin(p),30*Math.cos(p));cam.lookAt(0,0,0);cam.setViewOffset(w,h,0,-c.s*h,w,h);
  for(const y of Object.values(players))stand(y)}
-function stand(y){const i=tall()?1:0,[x,z]=y.at[i],many=y.many?(i?.68:.77):1;y.g.position.set(x,0,z);y.g.scale.setScalar(2.95*many);y.sh.position.set(x,.02,z);y.sh.scale.set(2.5*many,2*many,1);
- // face the middle; in the lobby turn a little to whoever is looking
- const tx=0,tz=y.face==='front'?8:-.4;y.g.rotation.y=Math.atan2(tx-x,tz-z)}
+function stand(y){const i=tall()?1:0,[x,z]=y.at[i],many=y.many?(i?.68:.77):1;y.g.position.set(x,0,z);y.g.scale.setScalar(1.12*many);y.sh.position.set(x,.02,z);y.sh.scale.set(2.5*many,2*many,1);
+ if(cam)y.g.quaternion.copy(cam.quaternion)}
 let slow=0;
 function frame(now){raf=requestAnimationFrame(frame);if(!holder?.isConnected){stop();return}if(now-last<(window.A3DMS||32)||document.hidden)return;if(last&&!window.A3DMS){slow=now-last>70?slow+1:Math.max(0,slow-1);if(slow===45){R.setPixelRatio(1);R.shadowMap.type=THREE.PCFShadowMap;sc.traverse(o=>{if(o.material)o.material.needsUpdate=true})}}last=now;size();if(!cam)return;const t=now/1000,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
- for(const y of Object.values(players)){const hop=still?0:y.hot?Math.abs(Math.sin(t*7.4))*.28:0,breathe=still?0:Math.sin(t*2.4+y.k)*.012;y.g.position.y=hop-y.low*y.g.scale.x;y.body.scale.set(1-breathe,1+breathe,1-breathe);y.body.position.y=y.low*breathe}
+ for(const y of Object.values(players)){const hop=still?0:y.hot?Math.abs(Math.sin(t*7.4))*.28:0,breathe=still?0:Math.sin(t*2.4+y.k)*.012;y.g.position.y=.12+hop;y.body.scale.y=1+breathe}
  if(ballAt){const u=Math.min(1,(now-moved)/550),e=u*u*(3-2*u),x=from[0]+(ballAt.x-from[0])*e,z=from[1]+(ballAt.z-from[1])*e,{m,sh}=ball.userData,live=ballAt.live&&!still;
   ball.position.set(x,0,z);m.position.y=.15+Math.sin(Math.PI*e)*(u<1?2.4:0)+(live?Math.abs(Math.sin(t*5))*.18:0);m.scale.setScalar(2.1/meta.cave.ball.w*(live?1+Math.sin(t*12)*.05:1));m.rotation.y=live?Math.sin(t*3)*.3:.4}
  R.render(sc,cam)}
 function stop(){cancelAnimationFrame(raf);raf=0}
 let job=0;
 async function mount(ring,seed,list){if(failed)return;const mine=++job;
- try{await load();await need(['base',...new Set(list.flatMap(p=>p.parts))])}catch(e){return}
- if(mine!==job||!ring.isConnected)return;stop();if(sc){const keep=new Set(Object.values(geos));sc.traverse(o=>{if(o.geometry&&!keep.has(o.geometry))o.geometry.dispose();o.material?.dispose();o.shadow?.map?.dispose()})}world(seed);players={};sized='';cam=null;
- list.forEach((p,k)=>{const gs=['base',...p.parts].map(id=>part(id,meta.body[p.body],meta.eye[p.eye])),g=new THREE.Group(),body=new THREE.Group(),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,side:THREE.DoubleSide});
-  for(const geo of gs){const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;body.add(m,outline(geo))}
-  gs[0].computeBoundingBox();const low=gs[0].boundingBox.min.y,sh=blob();g.add(body);sc.add(g,sh);const y=players[p.name]={g,body,sh,mat,low,at:p.at,many:list.length>6,face:p.face,k:k*1.9};stand(y)});
+ // each seat already has its drawing: which one, and whether it is mirrored
+ const seats=list.map(p=>{const el=ring.querySelector(`[data-seat="${p.name}"]`);return {key:el.querySelector('img.body').dataset.yeep,flip:el.classList.contains('flip')}});
+ let pics;try{await load();pics=await Promise.all(seats.map(q=>YEEP.drawn(q.key).then(picture)))}catch(e){return}
+ if(mine!==job||!ring.isConnected)return;stop();if(sc){const keep=new Set(Object.values(geos));sc.traverse(o=>{if(o.geometry&&!keep.has(o.geometry))o.geometry.dispose();o.material?.map?.dispose();o.material?.dispose();o.shadow?.map?.dispose()})}world(seed);players={};sized='';cam=null;
+ list.forEach((p,k)=>{const map=new THREE.CanvasTexture(lit(pics[k],seed));map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
+  const g=new THREE.Group(),body=new THREE.Group(),mat=new THREE.MeshBasicMaterial({map,alphaTest:.5,side:THREE.DoubleSide});
+  // a 280x392 drawing, 100 pixels to a unit, standing on row 365
+  const card=new THREE.Mesh(new THREE.PlaneGeometry(2.8,3.92),mat);card.position.y=1.52;card.scale.x=seats[k].flip?-1:1;card.castShadow=true;card.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map,alphaTest:.5,side:THREE.DoubleSide});
+  const sh=blob();body.add(card);g.add(body);sc.add(g,sh);const y=players[p.name]={g,body,sh,mat,at:p.at,many:list.length>6,k:k*1.9};stand(y)});
  holder=ring.querySelector('.world');holder.prepend(R.domElement);ring.classList.add('three');frame(performance.now())}
 function state(name,s){const y=players[name];if(!y)return;y.hot=s.hot;y.mat.color.setScalar(s.out?.22:s.away?.5:1)}
 function throwTo(x,z,live){const now=performance.now(),cur=ballAt?[ball?.position.x??x,ball?.position.z??z]:[x,z];if(ballAt&&ballAt.x===x&&ballAt.z===z){ballAt.live=live;return}from=cur;ballAt={x,z,live};moved=now}
