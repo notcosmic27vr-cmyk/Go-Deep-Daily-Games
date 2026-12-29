@@ -54,10 +54,12 @@ function line(e: any) {
 }
 // one suggestion as a message. suggest is "server/channel". The buttons only change this message: nobody is told
 const IDEA: Record<string, [string, number]> = { new: ["Not reviewed", 0xffb02e], accepted: ["Accepted", 0x5fd0a8], denied: ["Denied", 0x99383a], done: ["Implemented", 0x5865f2] };
+const VOTE: Record<string, string> = { accept: "👍 Accept", deny: "👎 Deny" }; // a helper's vote. It decides nothing
 const plain = (s: string) => s.replace(/([\\*_~`|>#\[\]()<:@\-.!])/g, "\\$1");
 // deno-lint-ignore no-explicit-any
-const ideaCard = (d: any) => ({ embeds: [{ title: `Suggestion ${d.id}`, description: plain(d.text), color: IDEA[d.status][1], footer: { text: `From ${d.name ?? "a guest"}. ${IDEA[d.status][0]}` } }], allowed_mentions: { parse: [] },
-  components: [{ type: 1, components: ([["accepted", "Accept", 3], ["denied", "Deny", 4], ["done", "Implemented", 1]] as [string, string, number][]).map(([to, label, style]) => ({ type: 2, style, label, custom_id: `idea:${to}:${d.id}`, disabled: d.status === to })) }] });
+const ideaCard = (d: any) => ({ embeds: [{ title: `Suggestion ${d.id}`, description: plain(d.text), color: IDEA[d.status][1], fields: d.vote ? [{ name: "Baby uklas votes", value: VOTE[d.vote] }] : [], footer: { text: `From ${d.name ?? "a guest"}. ${IDEA[d.status][0]}` } }], allowed_mentions: { parse: [] },
+  components: [{ type: 1, components: ([["accepted", "Accept", 3], ["denied", "Deny", 4], ["done", "Implemented", 1]] as [string, string, number][]).map(([to, label, style]) => ({ type: 2, style, label, custom_id: `idea:${to}:${d.id}`, disabled: d.status === to })) },
+    { type: 1, components: ["accept", "deny"].map((v) => ({ type: 2, style: 2, label: "Baby uklas " + v, custom_id: `vote:${v}:${d.id}`, disabled: d.vote === v })) }] });
 async function alerts() {
   const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
   const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
@@ -99,6 +101,11 @@ async function command(req: Request, body: string) {
   if (i.type === 4) return json({ type: 8, data: { choices: may ? (await rpc("bot_names", { p_text: text })).map((n: string) => ({ name: n, value: n })) : [] } });
   const say = (d: unknown) => json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...(d as object) } });
   const hush = opt("private") === true;
+  const vote = i.type === 3 ? String(i.data?.custom_id).match(/^vote:(accept|deny):(\d{1,15})$/) : null;
+  if (vote) {
+    if (!c.helpers?.includes(user)) return say({ content: "Only uklas can press that one." });
+    const d = await rpc("bot_idea", { p_id: Number(vote[2]), p_vote: vote[1] }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
+  }
   if (!may || (i.type === 3 && !mine)) return say({ content: "Only the owner of Go Deep Daily can use this." });
   if (i.type === 3) {
     const [, to, id] = String(i.data?.custom_id).match(/^idea:(accepted|denied|done):(\d{1,15})$/) ?? []; if (!to) return say({ content: "That button does not work anymore." });
@@ -106,7 +113,7 @@ async function command(req: Request, body: string) {
   }
   if (i.data?.name === "suggestions" || i.data?.name === "accepted") {
     const fresh = i.data.name === "suggestions", r = await rpc("bot_ideas", { p_status: fresh ? "new" : "accepted" }); let text = "", shown = 0;
-    for (const d of r.list) { const t = `**${d.id}.** ${plain(d.text.length > 150 ? d.text.slice(0, 150) + "…" : d.text).replace(/\n+/g, " ")}\n${safe(d.name ?? "Guest")}${d.link ? ` · [Open](https://discord.com/channels/${d.link})` : ""}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
+    for (const d of r.list) { const t = `**${d.id}.** ${plain(d.text.length > 150 ? d.text.slice(0, 150) + "…" : d.text).replace(/\n+/g, " ")}\n${safe(d.name ?? "Guest")}${d.vote ? ` · Baby uklas: ${d.vote}` : ""}${d.link ? ` · [Open](https://discord.com/channels/${d.link})` : ""}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: fresh ? "Not reviewed yet" : "Accepted, not implemented yet", color: IDEA[fresh ? "new" : "accepted"][1], description: text.trim() || (fresh ? "Nothing to review." : "Nothing left to implement."), footer: r.total > shown ? { text: `Showing the oldest ${shown} of ${r.total}` } : undefined }] });
   }
   if (i.data?.name === "rooms") {
