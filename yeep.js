@@ -24,4 +24,8 @@ const NONE='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTA
 function img(seed,n,v=0,cls=''){const body=(roll(seed+':body',BODY)+(n-1)*(1+roll(seed+':step',BODY-1)))%BODY,row=1+roll(seed+':'+n,OUTFITS),key=body+'.'+row+'.'+v;
  if(art[v]&&!done[key])done[key]=draw(art[v],body,row);if(!done[key]){load(v);queue[v].push(()=>{done[key]||=draw(art[v],body,row);document.querySelectorAll(`img[data-yeep="${key}"]`).forEach(e=>{e.src=done[key]})})}
  return `<img class="${cls}" src="${done[key]||NONE}" data-yeep="${key}" alt="" width="${W}" height="${H}">`}
-return {img,load,outfit,roll,OUTFITS}})();
+// which colours and pieces that seat gets, for the 3D arena
+function look(seed,n){const body=(roll(seed+':body',BODY)+(n-1)*(1+roll(seed+':step',BODY-1)))%BODY,row=1+roll(seed+':'+n,OUTFITS),[b,e]=COLOURS[body];return {body:b,eye:e,parts:outfit(row).map(p=>PIECES[p-1])}}
+const COLOURS=[['blue','yellow'],['pink','purple'],['peach','darkBlue'],['purple','green'],['lightBlue','lightBrown'],['brown','yellow'],['grey','lightBlue'],['mint','brown'],['darkGreen','lightBrown'],['red','yellow'],['darkBlue','lightBlue']];
+const PIECES='minerHat mineCaptainHat hipsterHat OGAviatorHead hairM0 hairF0 hairM1 hairF1 OGAviatorNeck minerChestOver mineCaptainChestOver burlapSackChestOver hipsterJacketBody minerChestUnder mineCaptainChestUnder hipsterShirtBody minerArms mineCaptainArms burlapSackArms hipsterJacketSleeves hipsterShirtSleeves mineCaptainPants hipsterPants'.split(' ');
+return {img,load,outfit,roll,look,OUTFITS}})();

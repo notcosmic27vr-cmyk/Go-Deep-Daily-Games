@@ -6,7 +6,7 @@ const file=p=>p;
 const img=(i,c)=>`<img ${c?`class="${c}"`:""} src="i/${i}" alt="" width="480" height="480">`;
 const SITE='https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/';
 const GAMES={
- riddle:{n:'Riddle',sub:'Five clues',max:5,ic:'Torch',how:'What am I? Every wrong guess shows another clue. Fewer clues means more points.'},
+ riddle:{n:'Riddle',sub:'Five clues',max:5,ic:'Small Chest',how:'What am I? Every wrong guess shows another clue. Fewer clues means more points.'},
  crafting:{n:'Crafting',sub:'What does it make?',max:5,ic:'Crafting Table Tier 3',how:'Name what this recipe makes. Some squares are hidden, and every wrong guess uncovers more.'},
  outline:{n:'Outline',sub:'Name the shape',max:5,ic:'Bow',how:'Name the item from its outline. Every wrong guess gives a hint.'},
  item:{n:'Item',sub:'Compare details',max:8,ic:'34268040.webp',how:'Guess any item. Each guess shows how close its details are to today’s item.'},
@@ -123,7 +123,7 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
 const HOW=g=>GAMES[g].how;
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
- if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.map(n=>({n}))]:g==='crafting'?RECIPES:ITEMS);clock()}
+ if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
