@@ -140,3 +140,9 @@ html.woods body{background:linear-gradient(#1a0a2299,#1a0a2299),url(d/cave0.webp
 .world>canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block}.arena.three .world{background-image:none}.arena.three .seat>img,.arena.three .ball>img,.arena.three .ball .spot{display:none}
 @media(max-aspect-ratio:13/10){.arena .tag b{max-width:7.2em}}
 @media(max-aspect-ratio:13/10){.arena.three .seat:not(.far) .typed{top:calc(var(--u)*-2.7)!important}}
+
+/* home sits in the game's main menu backdrop: teal void, block wall, warped grid */
+body[data-view=home]{background:none;--g5:#a9c6cc}
+html:has(body[data-view=home]){background:#0e2a31}
+body[data-view=home]::before{content:"";position:fixed;inset:0 0 -80px;z-index:-1;background:#1a2a30 url(d/menu.webp) center/cover}
+@media(max-width:640px){body[data-view=home]::before{background-image:url(d/menu-m.webp)}}
