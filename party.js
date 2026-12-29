@@ -42,11 +42,11 @@ function entry(note){full(false);$('crumb').textContent='Live game';const n=$('p
 
 // a clearing in the Mushroom Cave, one of six. Seats run clockwise in turn order, and you always sit at the front.
 // CAM is the camera each picture was made with, so a spot on the ground can be turned into a spot on the picture: wide screens, then phones
-const CAM=[{w:2592,h:1080,p:37,f:28.4,s:.075},{w:1020,h:1200,p:49,f:45,s:.05}].map(c=>({...c,p:c.p*Math.PI/180,k:c.h/2/Math.tan(c.f*Math.PI/360)}));
+const CAM=[{w:2592,h:1080,p:37,f:28.4,s:.075},{w:1560,h:1200,p:49,f:45,s:.05}].map(c=>({...c,p:c.p*Math.PI/180,k:c.h/2/Math.tan(c.f*Math.PI/360)}));
 const spot=(x,z0,i)=>{const c=CAM[i],z=z0-30*Math.cos(c.p),y=-30*Math.sin(c.p),d=-(y*Math.sin(c.p)+z*Math.cos(c.p)),u=y*Math.cos(c.p)-z*Math.sin(c.p);return [50+x/d*c.k/c.w*100,50+c.s*100-u/d*c.k/c.h*100,100/d*c.k/c.h]};
 const place=(x,z,mx=x,mz=z)=>{const a=spot(x,z,0),b=spot(mx,mz,1);return `--x:${a[0].toFixed(2)}%;--y:${a[1].toFixed(2)}%;--u:${a[2].toFixed(3)}cqh;--mx:${b[0].toFixed(2)}%;--my:${b[1].toFixed(2)}%;--mu:${b[2].toFixed(3)}cqh`};
 // how far the circle reaches sideways and in depth, for wide screens and for phones
-const around=(t,N)=>{const [a,b,c,d]=N<4?[5.4,4.2,3.3,5.2]:N<7?[7.4,4.9,3.7,6]:[9.6,5.5,4.3,7.1],x=Math.cos(t),z=Math.sin(t),k=1+.16*z;return place(x*a*k,3.95-b+z*b,x*c*k,5.2-d+z*d)},held=t=>place(Math.cos(t)*1.3,-.4+Math.sin(t)*.9);
+const around=(t,N)=>{const [a,b,c,d]=N<4?[5.4,4.2,3.3,5.2]:N<7?[7.4,4.9,3.7,6]:[8.7,5.5,4.3,7.1],x=Math.cos(t),z=Math.sin(t),k=1+.16*z;return place(x*a*k,3.95-b+z*b,x*c*k,5.2-d+z*d)},held=t=>place(Math.cos(t)*1.3,-.4+Math.sin(t)*.9);
 let where={};
 const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,ICON={leave:icon('M4 3h9v3H7v12h6v3H4zM15 7l6 5-6 5v-3h-5v-4h5z'),music:icon('M9 4l11-2v13.5a3.2 3.2 0 1 1-2.6-3.1V7L11.6 8v10a3.2 3.2 0 1 1-2.6-3.1z'),fx:icon('M3 9h4l6-5v16l-6-5H3zM15.5 8.5a5 5 0 0 1 0 7zM18 5a9 9 0 0 1 0 14l-1-1.7a7 7 0 0 0 0-10.6z')};
 const corner=()=>`<div class="corner"><button data-a="leave" title="Leave room" aria-label="Leave room">${ICON.leave}</button>${[['music','Music'],['fx','Sounds']].map(([k,n])=>`<button data-a="${k}" title="${n}" aria-label="${n}" aria-pressed="${pref[k]}">${ICON[k]}</button>`).join('')}</div>`;
