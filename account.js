@@ -2,15 +2,11 @@
 // Google sign-in. The server keeps streaks, scores, today's guesses, the username and the friends list in step across devices.
 // No email and no real name are stored.
 {
-const {$,esc,rpc,showScreen,hashTo}=APP,KEY='gd-account',GID=window.top===window.self?SERVER.google||'':'';let A=null,on=false,t=null,busy=false,again=false,mute=false,msg='',nonce='';
+const {$,esc,rpc,showScreen,hashTo,merge}=APP,KEY='gd-account',GID=window.top===window.self?SERVER.google||'':'';let A=null,on=false,t=null,busy=false,again=false,mute=false,msg='',nonce='';
 try{A=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(typeof A?.token!=='string'||!GID)A=null; // no account controls when another site has put this page in a frame
 const keep=()=>{try{A?localStorage.setItem(KEY,JSON.stringify(A)):localStorage.removeItem(KEY)}catch(e){}};
 const label=()=>{$('acct-btn').textContent=A?(A.name||'Account'):'Sign in';$('acct-btn').hidden=!GID;dispatchEvent(new Event('acct'))};
 const EMPTY=()=>({day:-1,g:{},st:{}});
-// keep the furthest progress from each side, so nothing is lost whichever device was used last
-function merge(l,r){if(!r||!r.g||!r.st)return l;const S={day:Math.max(l.day,r.day),g:{},st:{}};
- for(const s of [l,r])if(s.day===S.day)for(const g in s.g)if(Array.isArray(s.g[g])&&s.g[g].length>(S.g[g]||[]).length)S.g[g]=s.g[g];
- for(const s of [l,r])for(const g in s.st){const a=S.st[g],b=s.st[g];if(!a||b.p>a.p||(b.p===a.p&&b.l>a.l))S.st[g]={...b,b:Math.max(b.b,a?.b||0)};else a.b=Math.max(a.b,b.b)}return S}
 async function sync(){if(!A)return;if(busy){again=true;return}busy=true;const tok=A.token;try{const r=await rpc('acct_load',{p_token:tok});if(A?.token!==tok)return;if(r.name!==A.name){A.name=r.name;keep();label()}
   const m=merge(APP.data,r.data&&APP.tidy(r.data));if(JSON.stringify(m)!==JSON.stringify(APP.data)){mute=true;APP.setData(m);mute=false}if(JSON.stringify(m)!==JSON.stringify(r.data))await rpc('acct_save',{p_token:tok,p_data:m});msg='';if(A.name){await APP.load();await APP.sendScores();await APP.load();await APP.useInvite()}else APP.friends()}
  catch(e){mute=false;if(e.no&&/signed out/i.test(e.message)&&A?.token===tok){A=null;keep();label();APP.clear();APP.friends();msg='You were signed out on this device. Sign in again to keep saving.';if(on)view()}else msg='Could not save just now. It will try again.'}

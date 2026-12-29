@@ -37,7 +37,13 @@ function tidy(s){const o={day:Number.isSafeInteger(s?.day)?s.day:-1,g:{},st:{}};
  if(Array.isArray(l))o.g[g]=l.slice(0,GAMES[g].max).filter(x=>g==='recipe'?Array.isArray(x)&&x.length<=16&&x.every(c=>c===''||c===null||c===0||Object.hasOwn(MATS,c)):NAMED.has(x));
  if(t&&typeof t==='object')o.st[g]={p:0,w:0,s:0,b:0,l:-9,...Object.fromEntries(Object.keys(t).filter(k=>/^[a-z]$/.test(k)).map(k=>[k,num(t[k])]))}}return o}
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.g&&s.st)S=tidy(s)}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.ACCT?.touch()};
+// keep the furthest progress from each side, so nothing is lost whichever tab or device was used last
+function merge(l,r){if(!r||!r.g||!r.st)return l;const S={day:Math.max(l.day,r.day),g:{},st:{}};
+ for(const s of [l,r])if(s.day===S.day)for(const g in s.g)if(Array.isArray(s.g[g])&&s.g[g].length>(S.g[g]||[]).length)S.g[g]=s.g[g];
+ for(const s of [l,r])for(const g in s.st){const a=S.st[g],b=s.st[g];if(!a||b.p>a.p||(b.p===a.p&&b.l>a.l))S.st[g]={...b,b:Math.max(b.b,a?.b||0)};else a.b=Math.max(a.b,b.b)}return S}
+// another tab may have saved since, so its games are taken in first
+const save=fresh=>{try{if(!fresh)S=merge(S,tidy(JSON.parse(localStorage.getItem(KEY)||'null')));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.ACCT?.touch()};
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;let n;try{n=tidy(JSON.parse(e.newValue))}catch(x){return}const was=cur&&!prac?JSON.stringify(S.g[cur]||[]):'';S=n.day<0?n:merge(S,n);if(prac)return;if(!cur||JSON.stringify(S.g[cur]||[])!==was)draw()});
 let day,ANS,cur=null,prac=null,replay={},shown=null,paint=null,draft=null,audio=null;
 function sync(){const d=dayNo();if(d!==day){day=d;ANS=answers(d);draft=null}if(S.day!==d){S.day=d;S.g={};save()}}
 const ans=g=>prac&&prac.g===g?prac.a:ANS[g];
@@ -180,6 +186,6 @@ async function fresh(){if(!newer)try{const v=(await(await fetch('version.json?t=
  if(!newer||!calm())return;try{if(Date.now()-(+sessionStorage.getItem('gd-fresh')||0)<6e4)return;sessionStorage.setItem('gd-fresh',Date.now())}catch(e){return}location.reload()}
 setTimeout(fresh,1500);setInterval(()=>{if(!document.hidden)fresh()},12e4);addEventListener('focus',fresh);addEventListener('pageshow',e=>{if(e.persisted)fresh()});
 {const w=$('news');let seen='';try{seen=localStorage.getItem('gd-news')||''}catch(e){}w.classList.toggle('unread',seen!==w.dataset.n)}
-window.APP={$,esc,tidy,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;tries={};days={};seeD=null;asks={in:[],out:[]};note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
+window.APP={$,esc,tidy,merge,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;tries={};days={};seeD=null;asks={in:[],out:[]};note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
 addEventListener('DOMContentLoaded',hash);
 }
