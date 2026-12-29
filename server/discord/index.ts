@@ -16,7 +16,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => won ? `${n}/${GAMES[g][1]}, ${points(g, n, won)} points` : "missed, 0 points";
@@ -26,7 +26,7 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "0": {}, "1": {} } }); // can be added to a server, or to the owner's own account
   const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [0, 1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }]);
@@ -35,9 +35,9 @@ async function setup() {
   // deno-lint-ignore no-explicit-any
   return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length });
 }
-async function send(c: Conf, content: string, ping?: string) {
-  if (!c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
-  return await discord(`/channels/${c.dm}/messages`, "POST", { content: (ping ? `<@&${ping}> ` : "") + content.slice(0, 1950), allowed_mentions: ping ? { roles: [ping] } : { parse: [] }, flags: 4 });
+async function send(c: Conf, content: string, ping?: string, to?: string) {
+  if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
+  return await discord(`/channels/${to ?? c.dm}/messages`, "POST", { content: (ping ? `<@&${ping}> ` : "") + content.slice(0, 1950), allowed_mentions: ping ? { roles: [ping] } : { parse: [] }, flags: 4 });
 }
 // deno-lint-ignore no-explicit-any
 function line(e: any) {
@@ -51,8 +51,8 @@ async function alerts() {
   const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
   const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
   const done = (ids: number[]) => rpc("bot_done", { p_ids: ids });
-  let text = "", ids: number[] = [], bad = "";
-  const flush = async () => { if (!ids.length) return; const [t, i] = [text, ids]; text = ""; ids = []; if (t) await send(c, t); await done(i); };
+  let text = "", ids: number[] = [], bad = "", to: string | undefined;
+  const flush = async () => { if (!ids.length) return; const [t, i] = [text, ids]; text = ""; ids = []; if (t) await send(c, t, undefined, to); await done(i); };
   // each one stands alone: whatever fails stays in the list and is tried again within a minute or so
   const attempt = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { bad = String(e); console.error(bad); } };
   for (const e of list) {
@@ -64,7 +64,7 @@ async function alerts() {
       try { await discord(`/channels/${m.channel}/messages/${m.message}`, "PATCH", { content: `🔒 **${safe(m.name)}**’s Boomshroom lobby is closed.`, allowed_mentions: { parse: [] } }); } catch (x) { if (!/ 404 /.test(String(x))) throw x; }
       await rpc("bot_room", { p_room: e.info.room, p_forget: true }); await done([e.id]);
     }); }
-    else { const t = e.info ? line(e) : ""; if (text.length + t.length > 1900) await attempt(flush); text += (text && t ? "\n" : "") + t; ids.push(e.id); }
+    else { const t = e.info ? line(e) : "", where = e.kind === "score" ? c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }
   await attempt(flush); return json({ ok: !bad }, bad ? 500 : 200);
 }
