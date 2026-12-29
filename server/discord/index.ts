@@ -1,5 +1,5 @@
 // Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
-// Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers or alerts.
+// Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers, plus the Discord accounts listed in the settings as helpers.
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
 const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5] };
@@ -16,7 +16,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; suggest?: string };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; suggest?: string; helpers?: string[] };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => won ? `${n}/${GAMES[g][1]}, ${points(g, n, won)} points` : "missed, 0 points";
@@ -26,9 +26,9 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, suggest: old!.suggest } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, suggest: old!.suggest, helpers: old!.helpers } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
-  await discord("/applications/@me", "PATCH", { integration_types_config: { "0": {}, "1": {} } }); // can be added to a server, or to the owner's own account
+  await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
   const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
@@ -37,7 +37,7 @@ async function setup() {
   await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
   await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
   // deno-lint-ignore no-explicit-any
-  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), suggest: await look(c.suggest?.split("/")[1]) });
+  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), suggest: await look(c.suggest?.split("/")[1]), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
 }
 async function send(c: Conf, content: string, ping?: string, to?: string) {
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
@@ -95,11 +95,11 @@ async function signed(req: Request, body: string, key: string) {
 async function command(req: Request, body: string) {
   const c = await conf(); if (!c || !await signed(req, body, c.key)) return new Response("bad signature", { status: 401 });
   const i = JSON.parse(body); if (i.type === 1) return json({ type: 1 });
-  const mine = (i.member?.user ?? i.user)?.id === c.owner, opt = (n: string) => i.data?.options?.find((o: { name: string }) => o.name === n)?.value, text = String(opt("username") ?? "").trim().replace(/^@/, "").slice(0, 16);
-  if (i.type === 4) return json({ type: 8, data: { choices: mine ? (await rpc("bot_names", { p_text: text })).map((n: string) => ({ name: n, value: n })) : [] } });
+  const user = (i.member?.user ?? i.user)?.id, mine = user === c.owner, may = mine || !!c.helpers?.includes(user), opt = (n: string) => i.data?.options?.find((o: { name: string }) => o.name === n)?.value, text = String(opt("username") ?? "").trim().replace(/^@/, "").slice(0, 16);
+  if (i.type === 4) return json({ type: 8, data: { choices: may ? (await rpc("bot_names", { p_text: text })).map((n: string) => ({ name: n, value: n })) : [] } });
   const say = (d: unknown) => json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...(d as object) } });
   const hush = opt("private") === true;
-  if (!mine) return say({ content: "Only the owner of Go Deep Daily can use this." });
+  if (!may || (i.type === 3 && !mine)) return say({ content: "Only the owner of Go Deep Daily can use this." });
   if (i.type === 3) {
     const [, to, id] = String(i.data?.custom_id).match(/^idea:(accepted|denied|done):(\d{1,15})$/) ?? []; if (!to) return say({ content: "That button does not work anymore." });
     const d = await rpc("bot_idea", { p_id: Number(id), p_status: to }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
@@ -117,13 +117,14 @@ async function command(req: Request, body: string) {
     }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: "Boomshroom rooms", color: 0xc8125f, description: text.trim() + (left ? `\n\nAnd ${left} more` : "") || "Nobody is in a room right now." }] });
   }
+  const more = hush && mine; // friends lists and visit times are for the owner only
   const s = await rpc("bot_stats", { p_name: text });
   if (!s) { const n = await rpc("bot_names", { p_text: text }); return say({ content: `Nobody is called ${safe(text)}.` + (n.length ? ` Did you mean ${n.slice(0, 8).map(safe).join(", ")}?` : "") }); }
   const a = s.a, when = (t: string | null) => t ? t.slice(0, 16).replace("T", " ") : "never";
   // deno-lint-ignore no-explicit-any
   const today = s.today.map((g: any) => `${g.won ? "✅" : "❌"} ${GAMES[g.game][0]}: ${result(g.game, g.guesses, g.won)}`).join("\n") || "Nothing finished yet";
   const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value).slice(0, 1000), inline });
-  return say({ flags: hush ? 64 : 0, embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), ...(hush ? [f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern))] : []), f("Today", today, false), ...(hush ? [f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)] : [])], footer: hush ? { text: "Times are Eastern" } : undefined }] });
+  return say({ flags: hush ? 64 : 0, embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), ...(more ? [f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern))] : []), f("Today", today, false), ...(more ? [f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)] : [])], footer: more ? { text: "Times are Eastern" } : undefined }] });
 }
 Deno.serve(async (req) => {
   try {
