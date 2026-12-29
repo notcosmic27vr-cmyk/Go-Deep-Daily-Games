@@ -111,4 +111,4 @@ h2{font:400 30px/1.1 var(--disp)}
 .count-in{font-size:17px;color:var(--gold);margin-left:8px}
 
 /* ---- suggestion box ---- */
-#idea label{display:block;margin-top:10px}#idea textarea{display:block;margin:12px 0 14px;resize:vertical;min-height:96px;font:inherit}
+#idea label{display:block;margin-top:10px}#idea .btn{margin-top:14px}#idea textarea{display:block;margin:12px 0 0;resize:vertical;min-height:96px;font:inherit}

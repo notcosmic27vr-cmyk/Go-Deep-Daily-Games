@@ -5,7 +5,7 @@
 const {$,esc,rpc,showScreen,hashTo}=APP,KEY='gd-account',GID=window.top===window.self?SERVER.google||'':'';let A=null,on=false,t=null,busy=false,again=false,mute=false,msg='',nonce='';
 try{A=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(typeof A?.token!=='string'||!GID)A=null; // no account controls when another site has put this page in a frame
 const keep=()=>{try{A?localStorage.setItem(KEY,JSON.stringify(A)):localStorage.removeItem(KEY)}catch(e){}};
-const label=()=>{$('acct-btn').textContent=A?(A.name||'Account'):'Sign in';$('acct-btn').hidden=!GID};
+const label=()=>{$('acct-btn').textContent=A?(A.name||'Account'):'Sign in';$('acct-btn').hidden=!GID;dispatchEvent(new Event('acct'))};
 const EMPTY=()=>({day:-1,g:{},st:{}});
 // keep the furthest progress from each side, so nothing is lost whichever device was used last
 function merge(l,r){if(!r||!r.g||!r.st)return l;const S={day:Math.max(l.day,r.day),g:{},st:{}};
