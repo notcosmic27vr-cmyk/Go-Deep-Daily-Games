@@ -156,3 +156,8 @@ body[data-view=home] #menubg{display:block}
 .pal.small button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;min-width:0}
 .pal.small span{width:100%;white-space:normal;font-size:11px;line-height:1.15;text-align:center}
 .pal.small img{margin:0}
+
+/* dragging materials */
+.pal button img,.pal button[data-p]:not([data-p=""]) img,.craft button.sq:not(.e){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+.ghost{position:fixed;left:0;top:0;width:56px;height:56px;border-radius:10px;background:var(--g4);box-shadow:0 8px 18px #0008;pointer-events:none;z-index:99}
+.craft button.sq.drop{outline:3px solid var(--gold);outline-offset:-3px}
