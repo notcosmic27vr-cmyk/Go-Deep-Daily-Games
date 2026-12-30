@@ -16,6 +16,8 @@ const GAMES={
 const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
 for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAMES.item.ic=icOf('Iron Pickaxe');GAMES.recipe.ic=icOf('Crafting Table Tier 2');GAMES.picture.ic=icOf('Lantern');GAMES.sound.ic=icOf('Explosive Grenade');
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
+// lists as they were before day index 3, when sounds and riddle clues were added
+const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late)};
 // Outline took only items with a shape of their own until Dec 30 (day 2). Earlier days keep that list so their answers stay put
 const OWN_SHAPE=ITEMS.filter(x=>x.h),
 // items whose outlines can't be told apart
@@ -26,9 +28,13 @@ twin=(x,y)=>x!==y&&TWINS.some(t=>t.includes(x)&&t.includes(y));
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const shuf=(n,seed)=>{const r=rnd(seed),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const clash=(a,b)=>a.includes(b)||b.includes(a);
-// worked out day by day from the start, so an answer never comes back within 12 days
-const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={};let made=[];
-function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const L=g==='outline'&&t<2?OWN_SHAPE:LIST[g],u=used[g]||=[];let k=t,a;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(seen.some(s=>clash(s,a.n))||u.includes(a.n));out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
+// worked out day by day from the start. From FRESH on, each game deals its whole list before anything comes back
+const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={},past={},deck={},deals={};let made=[];
+function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline'].forEach((g,i)=>{const u=used[g]||=[],had=past[g]||=new Set,free=x=>!seen.some(s=>clash(s,x.n));let a;
+if(t<FRESH){const L=g==='outline'&&t<2?OWN_SHAPE:EARLY[g]||LIST[g];let k=t;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(!free(a)||u.includes(a.n));had.add(a.n)}
+else{const L=LIST[g],deal=()=>order(L.length,SEED+i*101+(deals[g]=(deals[g]||0)+1)*104729).map(n=>L[n]);let D=deck[g]||=deal().filter(x=>!had.has(x.n));if(!D.length)D=deck[g]=deal();
+a=D.find(x=>free(x)&&!u.includes(x.n));if(!a){D.push(...deal().filter(x=>!D.includes(x)));a=D.find(x=>free(x)&&!u.includes(x.n))}D.splice(D.indexOf(a),1)}
+out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});made.push(out)}return made[d]}
 // a new day starts at 12am Eastern for everyone, summer time included
 const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);
 const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5};
@@ -82,8 +88,8 @@ function wire(list){const q=$('q'),o=$('opts');if(!q)return;const g=cur,used=gue
  o.onmousedown=e=>e.preventDefault();o.onclick=e=>{const l=e.target.closest('[data-i]');if(l)go(+l.dataset.i)}}
 
 const setc=(a,b)=>{const s=a.filter(x=>b.includes(x)).length;return s===a.length&&a.length===b.length?'y':s?'w':'n'};
-const numc=(a,b,f=x=>x||'None')=>[a===b?'y':'n',f(a)+(a===b?'':a<b?' ↑':' ↓')];
-function compare(x,a){return [['Type',x.t===a.t?'y':'n',x.t],['Get it by',setc(x.w,a.w),x.w.join(', ')],['Made from',setc(x.m,a.m),x.m.join(', ')||'Nothing'],['Crafting table',...numc(x.b,a.b,v=>v?'Tier '+v:'None')],['Durability',...numc(x.d,a.d)],['Used in',...numc(x.u,a.u,v=>v+(v===1?' recipe':' recipes'))],['Name A–Z',x.n===a.n?'y':x.n[0]===a.n[0]?'w':'n',x.n[0]+(x.n===a.n?'':x.n.localeCompare(a.n)<0?' ↑':' ↓')]]}
+const numc=(a,b,f=x=>x||'None')=>[a===b?'y':'n',f(a)+(a===b?'':a<b?' ↑ higher':' ↓ lower')];
+function compare(x,a){return [['Type',x.t===a.t?'y':'n',x.t],['Get it by',setc(x.w,a.w),x.w.join(', ')],['Made from',setc(x.m,a.m),x.m.join(', ')||'Nothing'],['Crafting table',...numc(x.b,a.b,v=>v?'Tier '+v:'None')],['Durability',...numc(x.d,a.d)],['Used in',...numc(x.u,a.u,v=>v+(v===1?' recipe':' recipes'))],['Name A–Z',x.n===a.n?'y':x.n[0]===a.n[0]?'w':'n',x.n[0]+(x.n===a.n?'':x.n.localeCompare(a.n)<0?' ↑ later':' ↓ earlier')]]}
 
 function marks(x,a){const r=x.map((c,i)=>c===a[i]?'y':'n'),pool={};a.forEach((c,i)=>{if(c&&r[i]!=='y')pool[c]=(pool[c]||0)+1});x.forEach((c,i)=>{if(c&&r[i]==='n'&&pool[c]>0){pool[c]--;r[i]='w'}});return r}
 // squares solved by any guess so far, including ones known to be empty
@@ -107,7 +113,7 @@ recipe(a,l,s){const p=palette(a);if(!draft||draft.k!==a.k||draft.n!==l.length){c
  +(s?end(cur,a,l,s):`<p class="msg">${GAMES.recipe.max-l.length} of ${GAMES.recipe.max} guesses left</p>`)
  +`<div class="old">${minis(a,l)}</div>${l.length?key('Right square','In the recipe, wrong square','Not here. ? means the square is not empty. A plain green square is meant to be empty'):''}`},
 picture(a,l,s){return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Pixelated picture of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(ITEMS,'Type an item name'))+wrong(a,l)},
-sound(a,l,s){const n=s?a.s.length:Math.min(a.s.length,l.length+1);return `<div class="clips">${a.s.map((c,i)=>`<button type="button" data-s="${i}" ${i<n?'':'disabled'}>${i<n?'Clue '+(i+1):'Locked'}</button>`).join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What makes this sound?'))+(!s&&l.length>=a.s.length?`<p class="hint">Hint: ${{Mob:'it is a mob.',Item:'it is something you hold.',Block:'it is something you build.',World:'it is found in the world.'}[a.t]}</p>`:'')+wrong(a,l)}};
+sound(a,l,s){const n=s?a.s.length:Math.min(a.s.length,l.length+1);return `<div class="clips">${a.s.map((c,i)=>`<button type="button" data-s="${i}" ${i<n?'':'disabled'}>${i<n?'Clue '+(i+1):'Locked'}</button>`).join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What makes this sound?'))+(!s&&l.length>=a.s.length?`<p class="hint">Hint: ${{Mob:'it is a mob.',Item:'it is something you hold.',Block:'it is something you build.',World:'it is found in the world.',Nature:'it is something you hear outdoors or in a cave.'}[a.t]}</p>`:'')+wrong(a,l)}};
 const wrong=(a,l)=>l.length?`<div class="chips">${l.map(n=>`<span class="${n===a.n?'y':''}">${esc(n)}</span>`).join('')}</div>`:'';
 const key=(y,p,n)=>`<p class="key"><span><i class="y"></i>${y}</span><span><i class="w"></i>${p}</span><span><i></i>${n}</span></p>`;
 
@@ -128,7 +134,7 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
 const HOW=g=>GAMES[g].how;
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
- if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
+ if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;

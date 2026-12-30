@@ -175,3 +175,16 @@ const SOUNDS=[
 {"n":"Braincells","t":"World","s":["s87","s88","s89"]}
 ];
 const SOUND_EXTRA=["Assault Rifle","Spider","Crab","Worm","Firefly","Torch","Banjo","Wheat","Heart"];
+
+// added Dec 30. late: only in the daily draw from day index 3 (Dec 31) on, so earlier answers stay put
+SOUNDS.push({"n":"Assault Rifle","t":"Item","s":["s90","s91","s92"],"late":1},
+{"n":"Torch","t":"Item","s":["s97","s98","s99","s100"],"late":1},
+{"n":"Heart","t":"World","s":["s106","s107"],"late":1},
+{"n":"ATM","t":"World","s":["s109","s110","s111","s112"],"late":1},
+{"n":"Supply Crate","t":"World","s":["s113","s114","s115","s116"],"late":1});
+// a fifth riddle clue for the items that only had four
+for(const [n,c] of Object.entries({
+"Iron Nugget":"I am cooked from Iron Ore.","Lead Nugget":"I am cooked from Lead Ore.",
+"Merit Token Tier 2":"The number in my name is 2.","Merit Token Tier 3":"The number in my name is 3.","Merit Token Tier 4":"The number in my name is 4.","Merit Token Tier 5":"I am the highest tier of my kind.",
+"Wheat":"You cannot mix or cook your way to me. You have to find me.","Iron Ore":"Iron Nuggets are cooked from me.","Lead Ore":"Lead Nuggets are cooked from me.","Sulfur Ore":"Cooked Sulfur is made from me.","Bear Crate Key":"The crate I open is named after an animal.",
+"Skewer Stick Basket":"I am made from Stick and Wood.","Iron Single Door":"I am made from Glass and Iron Ingot.","Iron Double Door":"I am made from Iron Single Doors.","Stone Single Door":"I am made from Bronze Ingot, Smooth Stone and Wood.","Stone Double Door":"I am made from Stone Single Doors.","Wood Single Door":"Wood is all you need to make me.","Wood Double Door":"I am made from Wood Single Doors."})){const x=ITEMS.find(x=>x.n===n);x.c.splice(x.c.length-1,0,c);x.late=1}
