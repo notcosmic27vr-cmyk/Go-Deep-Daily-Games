@@ -158,6 +158,9 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
  else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};if(HARD)replay[cur]=prac;draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
+// Enter on a finished practice game deals the next one. The Enter that sent the last guess does not count
+addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.defaultPrevented||e.target.closest?.('button,a,input,textarea'))return;
+ if($('play').hidden||!cur||!prac||prac.d!=null||!state(cur))return;e.preventDefault();$('prac')?.click();$('q')?.focus({preventScroll:true})});
 // ---- friends board: needs a Google account, see account.js ----
 const ON=typeof SERVER!=='undefined'&&SERVER.url;let lost=false,board=null,asks={in:[],out:[]},note='',inv='';const IK='gd-invite';try{inv=sessionStorage.getItem(IK)||''}catch(e){}
 const setInv=v=>{inv=v;try{v?sessionStorage.setItem(IK,v):sessionStorage.removeItem(IK)}catch(e){}};
