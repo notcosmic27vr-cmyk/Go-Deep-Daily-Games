@@ -51,7 +51,9 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 
 // practice goes through the whole list before anything comes back, remembered on this device
 let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
-function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
+function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();let L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n);const last=prac?.a.n;
+ // in hard mode the ones you have solved stay away until you have solved them all
+ if(HARD&&g!=='make'){const w=tally(g).w,l=L.filter(x=>!w.includes(x.n));if(l.length)L=l;if(L.length===1)return L[0]}if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
  if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
 
 // recipes you have made, so every one comes up until you have done them all
