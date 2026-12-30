@@ -157,7 +157,7 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
 const HOW=g=>!HARD||g==='make'?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=HARD?'Hard':prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
- if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
+ if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>n!=='Spider'&&n!=='Crab'&&!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{if(HARD)return;try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
