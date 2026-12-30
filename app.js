@@ -11,7 +11,7 @@ const GAMES={
  crafting:{n:'Crafting',sub:'What does it make?',max:5,ic:'Crafting Table Tier 3',how:'Name what this recipe makes. Some squares are hidden, and every wrong guess uncovers more.'},
  outline:{n:'Outline',sub:'Name the shape',max:5,ic:'Bow',how:'Name the item from its outline. Every wrong guess gives a hint.'},
  item:{n:'Item',sub:'Compare details',max:8,ic:'34268040.webp',how:'Guess any item. Each guess shows how close its details are to today’s item.'},
- recipe:{n:'Rebuild',sub:'Rebuild the grid',max:6,ic:'2',how:'Something is crafted in this shape. Drag or tap materials onto the squares, then check. Squares can be empty.'},
+ recipe:{n:'Rebuild',sub:'Rebuild the grid',max:6,ic:'2',how:'Something is crafted in this shape. Pick a material, tap or drag across the squares, then check. Squares can be empty.'},
  picture:{n:'Picture',sub:'Name the pixels',max:6,ic:'3',how:'Name the item in the picture. It gets sharper after every wrong guess.'},
  sound:{n:'Sound',sub:'Name the noise',max:5,ic:'4',how:'What makes this sound in the game? Every wrong guess unlocks another clue.'}};
 const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
@@ -19,7 +19,7 @@ for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAM
 // hard versions: every recipe, fewer guesses, no hints, random puzzles that are never scored
 if(HARD)for(const [g,n] of Object.entries({riddle:3,crafting:3,outline:3,item:6,recipe:5,picture:4,sound:3}))GAMES[g].max=n;
 // Make it: hard mode only. You get the item and build its recipe
-if(HARD)GAMES.make={n:'Make it',sub:'Build the recipe',max:4,ic:icOf('Crafting Table Tier 4'),how:'Build the recipe for this item. Drag or tap materials onto the table. It can sit anywhere on it.'};
+if(HARD)GAMES.make={n:'Make it',sub:'Build the recipe',max:4,ic:icOf('Crafting Table Tier 4'),how:'Build the recipe for this item. Tap or hold and drag across the table. It can sit anywhere on it.'};
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
 if(HARD)LIST.make=RECIPES;
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
@@ -166,7 +166,7 @@ $('past').onclick=e=>{const b=e.target.closest('[data-d]');if(b){shown=+b.datase
 $('goparty').onclick=()=>{homeY=scrollY;PARTY.open()};
 $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)return;const D=b.dataset;
  if(D.g)open(D.g);else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
- else if(D.c){draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
+ else if(D.c){if(e.detail)return;draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
  else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add(cur,[...draft.c]);else if(b.id==='clear'){draft.c.fill('');draw()}
  else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};if(HARD)replay[cur]=prac;draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
@@ -174,22 +174,17 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
 // Enter on a finished practice game deals the next one. The Enter that sent the last guess does not count
 addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.defaultPrevented||e.target.closest?.('button,a,input,textarea'))return;
  if($('play').hidden||!cur||!prac||prac.d!=null||!state(cur))return;e.preventDefault();$('prac')?.click();$('q')?.focus({preventScroll:true})});
-// drag a material onto the table, move it to another square, or drag it off to remove it. Tapping still works
-let drag=null,dragged=false;
-const moveGhost=()=>{drag.ghost.style.transform=`translate(${drag.x-28}px,${drag.y-44}px)`;const c=document.elementFromPoint(drag.x,drag.y)?.closest('[data-c]');if(c!==drag.over){drag.over?.classList.remove('drop');c?.classList.add('drop');drag.over=c}};
-const endDrag=()=>{if(!drag)return;clearInterval(drag.roll);drag.ghost?.remove();drag.over?.classList.remove('drop');drag=null};
-$('game').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-p],[data-c]');if(!b||e.button||!draft||drag)return;const from=b.dataset.c==null?null:+b.dataset.c,m=from==null?b.dataset.p:draft.c[from];
- if(m)drag={m,from,id:e.pointerId,x0:e.clientX,y0:e.clientY}});
-addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;drag.x=e.clientX;drag.y=e.clientY;
- if(!drag.ghost){if(Math.hypot(drag.x-drag.x0,drag.y-drag.y0)<8)return;const g=drag.ghost=document.createElement('img');g.className='ghost';g.alt='';g.src='i/'+MATS[drag.m][1];document.body.append(g);
-  // the table can be off screen on a phone, so the page follows the finger near its edges
-  drag.roll=setInterval(()=>{const d=drag.y<80?-10:drag.y>innerHeight-60?10:0;if(d){scrollBy(0,d);moveGhost()}},16)}
- moveGhost()});
-addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const {ghost,m,from,over}=drag;endDrag();if(!ghost||!cur||!draft)return;dragged=true;setTimeout(()=>{dragged=false},50);
- const to=over&&over.isConnected?+over.dataset.c:null;if(to!=null){if(from!=null)draft.c[from]=draft.c[to]||'';draft.c[to]=m}else if(from!=null)draft.c[from]='';draw()});
-addEventListener('pointercancel',endDrag);
-$('game').addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault()}},true);
-$('game').addEventListener('dragstart',e=>e.preventDefault());
+// hold and drag across the table to fill many squares, like holding right click in a Minecraft menu
+let stroke=null;
+function dab(x,y){const c=document.elementFromPoint(x,y)?.closest('.craft [data-c]');if(!c||!draft||stroke.done.has(c.dataset.c))return;stroke.done.add(c.dataset.c);const v=draft.c[c.dataset.c]=stroke.v;
+ c.classList.toggle('e',!v);c.classList.remove('y');c.innerHTML=v?img(MATS[v][1]):'';c.setAttribute('aria-label',v?MATS[v][0]:'Empty')}
+$('game').addEventListener('pointerdown',e=>{const c=e.target.closest('.craft [data-c]');if(!c||stroke||!draft||e.button!==0&&e.button!==2)return;e.preventDefault();e.target.releasePointerCapture?.(e.pointerId);
+ // starting on a square that already has the picked material erases instead, the same as tapping it
+ stroke={id:e.pointerId,v:e.button===0&&draft.c[c.dataset.c]===paint?'':paint,x:e.clientX,y:e.clientY,done:new Set};dab(stroke.x,stroke.y)});
+addEventListener('pointermove',e=>{if(!stroke||e.pointerId!==stroke.id)return;const {x,y}=stroke,dx=e.clientX-x,dy=e.clientY-y,n=Math.ceil(Math.hypot(dx,dy)/12)||1;for(let i=1;i<=n;i++)dab(x+dx*i/n,y+dy*i/n);stroke.x=e.clientX;stroke.y=e.clientY});
+const lift=e=>{if(!stroke||e.pointerId!==stroke.id)return;const first=[...stroke.done][0];stroke=null;if(cur&&draft){draw();document.querySelector(`[data-c="${first}"]`)?.focus({preventScroll:true})}};
+addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
+$('game').addEventListener('contextmenu',e=>{if(e.target.closest('.craft .grid'))e.preventDefault()});
 // ---- friends board: needs a Google account, see account.js ----
 const ON=typeof SERVER!=='undefined'&&SERVER.url;let lost=false,board=null,asks={in:[],out:[]},note='',inv='';const IK='gd-invite';try{inv=sessionStorage.getItem(IK)||''}catch(e){}
 const setInv=v=>{inv=v;try{v?sessionStorage.setItem(IK,v):sessionStorage.removeItem(IK)}catch(e){}};
