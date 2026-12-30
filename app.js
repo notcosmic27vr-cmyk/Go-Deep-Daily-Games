@@ -20,6 +20,8 @@ for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAM
 if(HARD)for(const [g,n] of Object.entries({riddle:3,crafting:3,outline:3,item:6,recipe:5,picture:4,sound:3}))GAMES[g].max=n;
 // Make it: hard mode only. You get the item and build its recipe
 if(HARD)GAMES.make={n:'Make it',sub:'Build the recipe',max:4,ic:icOf('Crafting Table Tier 4'),how:'Build the recipe for this item. Tap or hold and drag across the table. It can sit anywhere on it.'};
+// Connections: hard mode only. Each guess is four items, and four wrong ones ends it
+if(HARD)GAMES.links={n:'Connections',sub:'Find the groups',max:4,ic:icOf('Lantern'),how:'Find four groups of four items that belong together. Many seem to fit more than one group, but only one split works.'};
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
 if(HARD)LIST.make=RECIPES;
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
@@ -48,7 +50,7 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 
 // practice goes through the whole list before anything comes back, remembered on this device
 let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
-function deal(g){const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
+function deal(g){if(g==='links')return LINKS();const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
  if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
 
 // recipes you have made, so every one comes up until you have done them all
@@ -75,10 +77,12 @@ addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;let n;try{n=ti
 let day,ANS,cur=null,prac=null,replay={},shown=null,paint=null,draft=null,audio=null;
 function sync(){const d=dayNo();if(d!==day){day=d;ANS=answers(d);draft=null}if(S.day!==d){S.day=d;S.g={};save()}}
 const ans=g=>prac&&prac.g===g?prac.a:ANS[g];
-const COLOR={make:['#8a5a12','#fff','#4d3208'],riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70']},TOP=[...(HARD?['make']:[]),'riddle','crafting','outline','sound'];
+const COLOR={make:['#8a5a12','#fff','#4d3208'],riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70']},TOP=[...(HARD?['make','links']:[]),'riddle','crafting','outline','sound'];
 const guesses=g=>prac&&prac.g===g?prac.list:(S.g[g]||=[]);
 const right=(g,x)=>g==='make'?line(x,ans(g)).every((c,i)=>c===(x[i]||'')):g==='recipe'?x.every((c,i)=>c===ans(g).g[i]):x===ans(g).n;
-const state=g=>{const l=guesses(g);return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
+// which of the four groups a guess of four names is, and the ones found so far
+const groupOf=(a,x)=>a.sets.find(s=>x.every(n=>s.items.includes(n))),found=(a,l)=>l.map(x=>groupOf(a,x)).filter(Boolean);
+const state=g=>{const l=guesses(g);if(g==='links'){if(!l.length)return '';const n=found(ans(g),l).length;return n===4?'won':l.length-n>=4?'lost':''}return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
@@ -87,7 +91,7 @@ function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  draw()}
 
 // the next game you have not finished is the big one, the rest are a list
-function tiles(){if(HARD){$('tiles').innerHTML=`<div class="list">${[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>`<button class="tile" data-g="${g}" style="--c:${(COLOR[g]||['#64788f'])[0]}"><u>${img(GAMES[g].ic)}</u><span><b>${GAMES[g].n}</b><span>${GAMES[g].max} guesses</span></span><i class="open">Play</i></button>`).join('')}</div>`;return}const old=shown!==null&&shown!==day,L=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;return {g,s,l,c:COLOR[g]||['#64788f','#fff','#3b4a5c']}});
+function tiles(){if(HARD){$('tiles').innerHTML=`<div class="list">${[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>`<button class="tile" data-g="${g}" style="--c:${(COLOR[g]||['#64788f'])[0]}"><u>${img(GAMES[g].ic)}</u><span><b>${GAMES[g].n}</b><span>${GAMES[g].max} ${g==='links'?'mistakes':'guesses'}</span></span><i class="open">Play</i></button>`).join('')}</div>`;return}const old=shown!==null&&shown!==day,L=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;return {g,s,l,c:COLOR[g]||['#64788f','#fff','#3b4a5c']}});
  const next=L.find(x=>!x.s&&x.l)||L.find(x=>!x.s),sum=L.reduce((t,x)=>t+(x.s==='won'?worth(x.g,x.l,true):0),0),won=L.filter(x=>x.s==='won').length;
  const big=next?`<button class="tile next" data-g="${next.g}" style="--c:${next.c[0]};--i:${next.c[1]}">${img(GAMES[next.g].ic)}<span><b>${GAMES[next.g].n}</b><span>${next.l?`${GAMES[next.g].max-next.l} guesses left`:GAMES[next.g].sub}</span></span><i>${next.l?'Keep going':'Play'}</i></button>`
   :`<div class="tile next done" style="--c:#1b664d;--i:#fff"><span><b>${old?'That day is done':'Done for today'}</b><span>${won} of ${L.length} solved</span></span><strong>${sum}<small> points</small></strong></div>`;
@@ -120,6 +124,10 @@ const minis=(a,l)=>l.map(x=>{const m=marks(x,a.g);return `<div class="grid mini"
 const points=l=>worth(cur,l.length,true);
 const typed=x=>x.c[0].replace(/^I am/,'It is').replace(/^I /,'It ').replace(/^You wear me/,'You wear it');
 const VIEW={
+links(a,l,s){if(!draft||draft.k!==a)draft={k:a,c:[],order:[...a.order]};const got=found(a,l),left=draft.order.filter(n=>!got.some(x=>x.items.includes(n))),
+ bar=x=>`<div class="group"><b>${esc(x.name)}</b><span>${x.items.map(esc).join(', ')}</span></div>`,miss=l.length-got.length,last=l[l.length-1];
+ return got.map(bar).join('')+(s?a.sets.filter(x=>!got.includes(x)).map(bar).join('')+end(cur,a,l,s):`<div class="links">${left.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="${draft.c.includes(n)}">${img((ITEMS.find(i=>i.n===n)||{}).i)}<span>${esc(n)}</span></button>`).join('')}</div>`
+ +`<p class="msg" role="status">${last&&!groupOf(a,last)?(a.sets.some(x=>last.filter(n=>x.items.includes(n)).length===3)?'One away. ':'Not a group. '):''}Mistakes left: ${4-miss}</p><div class="row"><button class="btn go" id="group" ${draft.c.length===4?'':'disabled'}>Submit</button><button class="btn" id="mix">Shuffle</button><button class="btn" id="none">Clear</button></div>`)},
 make(a,l,s){const five=`style="grid-template-columns:repeat(${TW},max-content)"`,p=Object.keys(MATS).sort((x,y)=>MATS[x][0].localeCompare(MATS[y][0]));if(!draft||draft.k!=='make '+a.k)draft={k:'make '+a.k,c:Array(TW*TH).fill('')};if(!p.includes(paint)&&paint!=='')paint=p[0];
  const table=x=>{const t=line(x,a),used=a.g.filter(Boolean);const pool={};t.forEach((c,i)=>{if(c&&x[i]!==c)pool[c]=(pool[c]||0)+1});return x.map((c,i)=>!c?sq(''):c===t[i]?sq(c,'y'):pool[c]>0?(pool[c]--,sq(c,'w')):sq(c,'n'))};
  return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length} · Failed: ${failedIt().length}</p></div></div>`
@@ -152,12 +160,12 @@ function shareText(g){const l=guesses(g),a=ans(g),s=state(g),E={y:'🟩',w:'🟨
  return `Go Deep ${GAMES[g].n} #${day+1} ${s==='won'?l.length:'X'}/${GAMES[g].max}${g==='riddle'&&s==='won'?` (${points(l)} points)`:''}\n${body}\n${SITE}`}
 function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.g[x]?.length)||ORDER.find(x=>{if(x===g)return;const q=prac;prac=null;const r=!state(x);prac=q;return r});
  const ic=a.i||(ITEMS.find(i=>i.n===a.n)||{}).i;
- return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${s==='won'?`Solved in ${l.length} of ${GAMES[g].max}.`:'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p&&!HARD?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
+ return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${s==='won'?g==='links'?`All four groups, with ${l.length-4} mistakes.`:`Solved in ${l.length} of ${GAMES[g].max}.`:g==='links'?'Out of mistakes. Those are the groups.':'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p&&!HARD?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
 
 const HOW=g=>!HARD||g==='make'?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=HARD?'Hard':prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
- if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>n!=='Spider'&&n!=='Crab'&&!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
+ if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make'&&g!=='links')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>n!=='Spider'&&n!=='Crab'&&!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{if(HARD)return;try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
@@ -167,7 +175,9 @@ $('home-btn').onclick=()=>home();$('tiles').onclick=e=>{const b=e.target.closest
 $('past').onclick=e=>{const b=e.target.closest('[data-d]');if(b){shown=+b.dataset.d;tiles();$('tiles').scrollIntoView({block:'center'})}};
 $('goparty').onclick=()=>{homeY=scrollY;PARTY.open()};
 $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)return;const D=b.dataset;
- if(D.g)open(D.g);else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
+ if(D.g)open(D.g);else if(D.n){const c=draft.c;draft.c=c.includes(D.n)?c.filter(x=>x!==D.n):c.length<4?[...c,D.n]:c;draw();document.querySelector(`[data-n="${D.n}"]`)?.focus({preventScroll:true})}
+ else if(b.id==='group'){const pick=[...draft.c],seen=guesses(cur).some(x=>x.every(n=>pick.includes(n)));if(seen){document.querySelector('#game .msg').textContent='You already tried those four.';return}if(groupOf(ans(cur),pick))draft.c=[];add(cur,pick)}
+ else if(b.id==='mix'){draft.order.sort(()=>Math.random()-.5);draw()}else if(b.id==='none'){draft.c=[];draw()}else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
  else if(D.c){if(e.detail)return;draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
  else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add(cur,[...draft.c]);else if(b.id==='clear'){draft.c.fill('');draw()}
  else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};if(HARD)replay[cur]=prac;draft=null;draw()}
