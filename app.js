@@ -16,8 +16,8 @@ const GAMES={
 const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
 for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAMES.item.ic=icOf('Iron Pickaxe');GAMES.recipe.ic=icOf('Crafting Table Tier 2');GAMES.picture.ic=icOf('Lantern');GAMES.sound.ic=icOf('Explosive Grenade');
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
-// lists as they were before day index 3, when sounds and riddle clues were added
-const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late)};
+// lists as they were before day index 3, when sounds, riddle clues and recipes were added
+const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late),recipe:RECIPES.filter(x=>!x.late),crafting:RECIPES.filter(x=>!x.late)};
 // Outline took only items with a shape of their own until Dec 30 (day 2). Earlier days keep that list so their answers stay put
 const OWN_SHAPE=ITEMS.filter(x=>x.h),
 // items whose outlines can't be told apart
