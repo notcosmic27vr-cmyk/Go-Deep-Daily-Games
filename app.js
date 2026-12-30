@@ -40,6 +40,11 @@ const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',ho
 const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5};
 const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);if(resetAt(n+1)<=now)n++;else if(resetAt(n)>now)n--;return Math.max(0,n)};
 
+// practice goes through the whole list before anything comes back, remembered on this device
+let dealt={};try{dealt=JSON.parse(localStorage.getItem('gd-prac'))||{}}catch(e){}
+function deal(g){const L=LIST[g].filter(x=>x.n!==ANS[g].n),last=prac?.a.n;let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
+ if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem('gd-prac',JSON.stringify(dealt))}catch(e){}return a}
+
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
 const KEY='gd-puzzles';let S={day:-1,g:{},st:{}};
 // saved data is only trusted once every part of it has the right shape
@@ -147,7 +152,7 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
  if(D.g)open(D.g);else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
  else if(D.c){draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
  else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add('recipe',[...draft.c]);
- else if(b.id==='prac'){const L=LIST[cur];let a;do a=L[Math.floor(Math.random()*L.length)];while(a.n===ANS[cur].n);prac={g:cur,a,list:[]};draft=null;draw()}
+ else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
 // ---- friends board: needs a Google account, see account.js ----
