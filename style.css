@@ -146,3 +146,13 @@ html:has(body[data-view=home]){background:#0e2a31}
 #menubg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:none;background:#1a2a30}
 body[data-view=home] #menubg{display:block}
 .cell em{display:block;margin-top:4px;padding-top:4px;border-top:1px solid #ffffff40;font:700 13px/1.25 Quantico,sans-serif}.cell.y em,.cell.w em{border-color:#0004}
+
+/* Make it: the item to build, and a tight row of materials */
+.want{display:flex;gap:14px;align-items:center;margin:16px 0}
+.want img{width:72px;height:72px;border-radius:12px;background:var(--teal)}
+.want b{font:400 28px/1.1 var(--disp);display:block}
+.want p{margin-top:2px;font-size:15px}
+.pal.small{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.pal.small button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;min-width:0}
+.pal.small span{width:100%;white-space:normal;font-size:11px;line-height:1.15;text-align:center}
+.pal.small img{margin:0}

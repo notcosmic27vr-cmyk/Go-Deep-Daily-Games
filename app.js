@@ -18,7 +18,10 @@ const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
 for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAMES.item.ic=icOf('Iron Pickaxe');GAMES.recipe.ic=icOf('Crafting Table Tier 2');GAMES.picture.ic=icOf('Lantern');GAMES.sound.ic=icOf('Explosive Grenade');
 // hard versions: every recipe, fewer guesses, no hints, random puzzles that are never scored
 if(HARD)for(const [g,n] of Object.entries({riddle:3,crafting:3,outline:3,item:6,recipe:5,picture:4,sound:3}))GAMES[g].max=n;
+// Make it: hard mode only. You get the item and build its recipe
+if(HARD)GAMES.make={n:'Make it',sub:'Build the recipe',max:4,ic:icOf('Crafting Table Tier 4'),how:'Build the recipe for this item. It can sit anywhere on the table.'};
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
+if(HARD)LIST.make=RECIPES;
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
 const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late),recipe:RECIPES.filter(x=>!x.late),crafting:RECIPES.filter(x=>!x.late)};
 // Outline took only items with a shape of their own until Dec 30 (day 2). Earlier days keep that list so their answers stay put
@@ -45,9 +48,13 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 
 // practice goes through the whole list before anything comes back, remembered on this device
 let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
-function deal(g){const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
+function deal(g){const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
  if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
 
+// recipes you have made, so every one comes up until you have done them all
+const madeIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-made'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keep=l=>{try{localStorage.setItem('gd-made',JSON.stringify(l))}catch(e){}};
+// the table is 5 by 4. A recipe can be placed anywhere on it, so it is slid to where most squares line up
+const TW=5,TH=4,line=(x,a)=>{const h=a.g.length/a.w;let best;for(let dy=0;dy<=TH-h;dy++)for(let dx=0;dx<=TW-a.w;dx++){const t=Array(TW*TH).fill('');a.g.forEach((c,i)=>t[(dy+Math.floor(i/a.w))*TW+dx+i%a.w]=c);const n=t.filter((c,i)=>c&&x[i]===c).length;if(!best||n>best.n)best={t,n}}return best.t};
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
 const KEY=HARD?'gd-hard':'gd-puzzles';let S={day:-1,g:{},st:{}};
 // saved data is only trusted once every part of it has the right shape
@@ -66,12 +73,13 @@ addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;let n;try{n=ti
 let day,ANS,cur=null,prac=null,replay={},shown=null,paint=null,draft=null,audio=null;
 function sync(){const d=dayNo();if(d!==day){day=d;ANS=answers(d);draft=null}if(S.day!==d){S.day=d;S.g={};save()}}
 const ans=g=>prac&&prac.g===g?prac.a:ANS[g];
-const COLOR={riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70']},TOP=['riddle','crafting','outline','sound'];
+const COLOR={make:['#8a5a12','#fff','#4d3208'],riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70']},TOP=[...(HARD?['make']:[]),'riddle','crafting','outline','sound'];
 const guesses=g=>prac&&prac.g===g?prac.list:(S.g[g]||=[]);
-const right=(g,x)=>g==='recipe'?x.every((c,i)=>c===ans(g).g[i]):x===ans(g).n;
+const right=(g,x)=>g==='make'?line(x,ans(g)).every((c,i)=>c===(x[i]||'')):g==='recipe'?x.every((c,i)=>c===ans(g).g[i]):x===ans(g).n;
 const state=g=>{const l=guesses(g);return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
+ if(g==='make'&&s==='won'&&!madeIt().includes(ans(g).n))keep([...madeIt(),ans(g).n]);
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()}
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
@@ -110,6 +118,11 @@ const minis=(a,l)=>l.map(x=>{const m=marks(x,a.g);return `<div class="grid mini"
 const points=l=>worth(cur,l.length,true);
 const typed=x=>x.c[0].replace(/^I am/,'It is').replace(/^I /,'It ').replace(/^You wear me/,'You wear it');
 const VIEW={
+make(a,l,s){const five=`style="grid-template-columns:repeat(${TW},max-content)"`,p=Object.keys(MATS).sort((x,y)=>MATS[x][0].localeCompare(MATS[y][0]));if(!draft||draft.k!=='make '+a.k)draft={k:'make '+a.k,c:Array(TW*TH).fill('')};if(!p.includes(paint)&&paint!=='')paint=p[0];
+ const table=x=>{const t=line(x,a),used=a.g.filter(Boolean);const pool={};t.forEach((c,i)=>{if(c&&x[i]!==c)pool[c]=(pool[c]||0)+1});return x.map((c,i)=>!c?sq(''):c===t[i]?sq(c,'y'):pool[c]>0?(pool[c]--,sq(c,'w')):sq(c,'n'))};
+ return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length}</p></div></div>`
+ +(s?`<p class="hint">The recipe:</p><div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map(c=>sq(c)).join('')}</div>`+end(cur,a,l,s):`<div class="craft"><div class="grid big" ${five}>${draft.c.map((c,i)=>sq(c,'',i)).join('')}</div><div><div class="pal small">${p.map(c=>`<button type="button" data-p="${c}" aria-pressed="${paint===c}">${img(MATS[c][1],'ic')}<span>${esc(MATS[c][0])}</span></button>`).join('')}<button type="button" data-p="" aria-pressed="${paint===''}"><span>Erase</span></button></div><div class="row"><button class="btn go" id="check" ${draft.c.some(Boolean)?'':'disabled'}>Check recipe</button><button class="btn" id="clear">Clear</button></div></div></div><p class="msg">${GAMES.make.max-l.length} of ${GAMES.make.max} guesses left</p>`)
+ +`<div class="old">${l.map(x=>`<div class="grid mini" ${five}>${table(x).join('')}</div>`).join('')}</div>${l.length?key('Right square','In the recipe, wrong square','Not in the recipe there'):''}`},
 riddle(a,l,s){const n=s?5:l.length+1;return `<ol class="clues">${a.c.map((c,i)=>`<li class="${i<n?'':'off'}">${i<n?esc(c):'Hidden clue'}</li>`).join('')}</ol>`+(s?end(cur,a,l,s):ask(0,'What am I?'))+wrong(a,l)},
 crafting(a,l,s){const f=a.g.map((c,i)=>c?i:-1).filter(i=>i>=0),o=shuf(f.length,a.n.length*57+a.n.charCodeAt(0)+(prac?prac.seed||=1+Math.floor(Math.random()*1e9):day>=FRESH?day*7919:0)).map(i=>f[i]),n=s?f.length:Math.ceil(f.length*(l.length+1)/(HARD?6:5)),seen=new Set(o.slice(0,n));
  return `<div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map((c,i)=>!c?'<span class="sq e" role="img" aria-label="Empty"></span>':seen.has(i)?`<span class="sq" role="img" aria-label="${MATS[c][0]}" title="${MATS[c][0]}">${img(MATS[c][1])}</span>`:'<span class="sq e hid" role="img" aria-label="Hidden"></span>').join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What does it make?'))+wrong(a,l)},
@@ -139,10 +152,10 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
  const ic=a.i||(ITEMS.find(i=>i.n===a.n)||{}).i;
  return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${s==='won'?`Solved in ${l.length} of ${GAMES[g].max}.`:'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p&&!HARD?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
 
-const HOW=g=>!HARD?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
+const HOW=g=>!HARD||g==='make'?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=HARD?'Hard':prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
- if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
+ if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{if(HARD)return;try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
@@ -154,7 +167,7 @@ $('goparty').onclick=()=>{homeY=scrollY;PARTY.open()};
 $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)return;const D=b.dataset;
  if(D.g)open(D.g);else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
  else if(D.c){draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
- else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add('recipe',[...draft.c]);
+ else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add(cur,[...draft.c]);else if(b.id==='clear'){draft.c.fill('');draw()}
  else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};if(HARD)replay[cur]=prac;draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
