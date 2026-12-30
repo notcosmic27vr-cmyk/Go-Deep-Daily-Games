@@ -53,6 +53,8 @@ function deal(g){const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;
 
 // recipes you have made, so every one comes up until you have done them all
 const madeIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-made'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keep=l=>{try{localStorage.setItem('gd-made',JSON.stringify(l))}catch(e){}};
+// ones you ran out of guesses on, until you make them
+const failedIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-failed'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keepFailed=l=>{try{localStorage.setItem('gd-failed',JSON.stringify(l))}catch(e){}};
 // the table is 5 by 4. A recipe can be placed anywhere on it, so it is slid to where most squares line up
 const TW=5,TH=4,line=(x,a)=>{const h=a.g.length/a.w;let best;for(let dy=0;dy<=TH-h;dy++)for(let dx=0;dx<=TW-a.w;dx++){const t=Array(TW*TH).fill('');a.g.forEach((c,i)=>t[(dy+Math.floor(i/a.w))*TW+dx+i%a.w]=c);const n=t.filter((c,i)=>c&&x[i]===c).length;if(!best||n>best.n)best={t,n}}return best.t};
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
@@ -79,7 +81,7 @@ const right=(g,x)=>g==='make'?line(x,ans(g)).every((c,i)=>c===(x[i]||'')):g==='r
 const state=g=>{const l=guesses(g);return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
- if(g==='make'&&s==='won'&&!madeIt().includes(ans(g).n))keep([...madeIt(),ans(g).n]);
+ if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()}
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
@@ -120,7 +122,7 @@ const typed=x=>x.c[0].replace(/^I am/,'It is').replace(/^I /,'It ').replace(/^Yo
 const VIEW={
 make(a,l,s){const five=`style="grid-template-columns:repeat(${TW},max-content)"`,p=Object.keys(MATS).sort((x,y)=>MATS[x][0].localeCompare(MATS[y][0]));if(!draft||draft.k!=='make '+a.k)draft={k:'make '+a.k,c:Array(TW*TH).fill('')};if(!p.includes(paint)&&paint!=='')paint=p[0];
  const table=x=>{const t=line(x,a),used=a.g.filter(Boolean);const pool={};t.forEach((c,i)=>{if(c&&x[i]!==c)pool[c]=(pool[c]||0)+1});return x.map((c,i)=>!c?sq(''):c===t[i]?sq(c,'y'):pool[c]>0?(pool[c]--,sq(c,'w')):sq(c,'n'))};
- return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length}</p></div></div>`
+ return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length} · Failed: ${failedIt().length}</p></div></div>`
  +(s?`<p class="hint">The recipe:</p><div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map(c=>sq(c)).join('')}</div>`+end(cur,a,l,s):`<div class="craft"><div class="grid big" ${five}>${draft.c.map((c,i)=>sq(c,'',i)).join('')}</div><div><div class="pal small">${p.map(c=>`<button type="button" data-p="${c}" aria-pressed="${paint===c}">${img(MATS[c][1],'ic')}<span>${esc(MATS[c][0])}</span></button>`).join('')}<button type="button" data-p="" aria-pressed="${paint===''}"><span>Erase</span></button></div><div class="row"><button class="btn go" id="check" ${draft.c.some(Boolean)?'':'disabled'}>Check recipe</button><button class="btn" id="clear">Clear</button></div></div></div><p class="msg">${GAMES.make.max-l.length} of ${GAMES.make.max} guesses left</p>`)
  +`<div class="old">${l.map(x=>`<div class="grid mini" ${five}>${table(x).join('')}</div>`).join('')}</div>${l.length?key('Right square','In the recipe, wrong square','Not in the recipe there'):''}`},
 riddle(a,l,s){const n=s?5:l.length+1;return `<ol class="clues">${a.c.map((c,i)=>`<li class="${i<n?'':'off'}">${i<n?esc(c):'Hidden clue'}</li>`).join('')}</ol>`+(s?end(cur,a,l,s):ask(0,'What am I?'))+wrong(a,l)},
