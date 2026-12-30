@@ -10,7 +10,6 @@ function size(){const d=Math.min(devicePixelRatio||1,2),w=c.clientWidth,h=c.clie
 function draw(t){const hz=H*.58;
  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c3842');g.addColorStop(.45,'#18222a');g.addColorStop(.62,'#1a1f24');g.addColorStop(1,'#204048');x.fillStyle=g;x.fillRect(0,0,W,H);
  for(const b of blocks){const X=(b.x+t*b.v*.6+b.s)%(W+b.s*2)-b.s,Y=b.y+Math.sin(t*.5+b.p)*7;x.fillStyle=`rgba(30,${b.g},${b.g+14},${b.a})`;x.beginPath();x.roundRect(X,Y,b.s,b.s,b.s/6);x.fill()}
- const gx=W*.42,gy=H*.86,r=Math.max(W*.28,220),glow=x.createRadialGradient(gx,gy,0,gx,gy,r);glow.addColorStop(0,'rgba(60,165,185,.34)');glow.addColorStop(1,'rgba(60,165,185,0)');x.fillStyle=glow;x.fillRect(0,0,W,H);
  const span=Math.max(W,700),pt=(u,v)=>[W/2+u/v*span*.55,hz+(H-hz)*1.25/v+(Math.sin(u*2.2+v*1.7-t*1.3)*7+Math.sin(u*.9-v*2.6+t*.8)*6)/v];
  const line=(pts,a)=>{x.strokeStyle=`rgba(96,176,192,${a})`;x.beginPath();pts.forEach((p,i)=>x[i?'lineTo':'moveTo'](...p));x.stroke()};
  x.lineWidth=1;
