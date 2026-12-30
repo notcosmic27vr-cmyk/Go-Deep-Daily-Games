@@ -4,6 +4,7 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const file=p=>p;
 const img=(i,c)=>`<img ${c?`class="${c}"`:""} src="i/${i}" alt="" width="480" height="480">`;
+const HARD=!!window.HARD;
 const SITE='https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/';
 const GAMES={
  riddle:{n:'Riddle',sub:'Five clues',max:5,ic:'Small Chest',how:'What am I? Every wrong guess shows another clue. Fewer clues means more points.'},
@@ -15,6 +16,8 @@ const GAMES={
  sound:{n:'Sound',sub:'Name the noise',max:5,ic:'4',how:'What makes this sound in the game? Every wrong guess unlocks another clue.'}};
 const icOf=n=>(ITEMS.find(x=>x.n===n)||ITEMS[0]).i;
 for(const g of ['riddle','crafting','outline'])GAMES[g].ic=icOf(GAMES[g].ic);GAMES.item.ic=icOf('Iron Pickaxe');GAMES.recipe.ic=icOf('Crafting Table Tier 2');GAMES.picture.ic=icOf('Lantern');GAMES.sound.ic=icOf('Explosive Grenade');
+// hard versions: every recipe, fewer guesses, no hints, random puzzles that are never scored
+if(HARD)for(const [g,n] of Object.entries({riddle:3,crafting:3,outline:3,item:6,recipe:5,picture:4,sound:3}))GAMES[g].max=n;
 const ORDER=Object.keys(GAMES),LIST={item:ITEMS,recipe:RECIPES,sound:SOUNDS,picture:ITEMS,riddle:ITEMS.filter(x=>x.c.length===5),crafting:RECIPES,outline:ITEMS};
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
 const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late),recipe:RECIPES.filter(x=>!x.late),crafting:RECIPES.filter(x=>!x.late)};
@@ -41,16 +44,16 @@ const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5
 const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);if(resetAt(n+1)<=now)n++;else if(resetAt(n)>now)n--;return Math.max(0,n)};
 
 // practice goes through the whole list before anything comes back, remembered on this device
-let dealt={};try{dealt=JSON.parse(localStorage.getItem('gd-prac'))||{}}catch(e){}
-function deal(g){const L=LIST[g].filter(x=>x.n!==ANS[g].n),last=prac?.a.n;let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
- if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem('gd-prac',JSON.stringify(dealt))}catch(e){}return a}
+let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
+function deal(g){const L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n),last=prac?.a.n;let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.n)&&x.n!==last);
+ if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
 
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
-const KEY='gd-puzzles';let S={day:-1,g:{},st:{}};
+const KEY=HARD?'gd-hard':'gd-puzzles';let S={day:-1,g:{},st:{}};
 // saved data is only trusted once every part of it has the right shape
 const NAMED=new Set([...[...ITEMS,...RECIPES,...SOUNDS].map(x=>x.n),...SOUND_EXTRA]),num=x=>Number.isSafeInteger(x)?x:0;
 function tidy(s){const o={day:Number.isSafeInteger(s?.day)?s.day:-1,g:{},st:{}};for(const g of ORDER){const l=s?.g?.[g],t=s?.st?.[g];
- if(Array.isArray(l))o.g[g]=l.slice(0,GAMES[g].max).filter(x=>g==='recipe'?Array.isArray(x)&&x.length<=16&&x.every(c=>c===''||c===null||c===0||Object.hasOwn(MATS,c)):NAMED.has(x));
+ if(Array.isArray(l))o.g[g]=l.slice(0,GAMES[g].max).filter(x=>g==='recipe'?Array.isArray(x)&&x.length<=20&&x.every(c=>c===''||c===null||c===0||Object.hasOwn(MATS,c)):NAMED.has(x));
  if(t&&typeof t==='object')o.st[g]={p:0,w:0,s:0,b:0,l:-9,...Object.fromEntries(Object.keys(t).filter(k=>/^[a-z]$/.test(k)).map(k=>[k,num(t[k])]))}}return o}
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.g&&s.st)S=tidy(s)}catch(e){}
 // keep the furthest progress from each side, so nothing is lost whichever tab or device was used last
@@ -74,7 +77,7 @@ function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  draw()}
 
 // the next game you have not finished is the big one, the rest are a list
-function tiles(){const old=shown!==null&&shown!==day,L=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;return {g,s,l,c:COLOR[g]||['#64788f','#fff','#3b4a5c']}});
+function tiles(){if(HARD){$('tiles').innerHTML=`<div class="list">${[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>`<button class="tile" data-g="${g}" style="--c:${(COLOR[g]||['#64788f'])[0]}"><u>${img(GAMES[g].ic)}</u><span><b>${GAMES[g].n}</b><span>${GAMES[g].max} guesses</span></span><i class="open">Play</i></button>`).join('')}</div>`;return}const old=shown!==null&&shown!==day,L=[...TOP,...ORDER.filter(g=>!TOP.includes(g))].map(g=>{const p=prac;prac=old?replay[shown+g]||{g,a:answers(shown)[g],list:[]}:null;const s=state(g),l=guesses(g).length;prac=p;return {g,s,l,c:COLOR[g]||['#64788f','#fff','#3b4a5c']}});
  const next=L.find(x=>!x.s&&x.l)||L.find(x=>!x.s),sum=L.reduce((t,x)=>t+(x.s==='won'?worth(x.g,x.l,true):0),0),won=L.filter(x=>x.s==='won').length;
  const big=next?`<button class="tile next" data-g="${next.g}" style="--c:${next.c[0]};--i:${next.c[1]}">${img(GAMES[next.g].ic)}<span><b>${GAMES[next.g].n}</b><span>${next.l?`${GAMES[next.g].max-next.l} guesses left`:GAMES[next.g].sub}</span></span><i>${next.l?'Keep going':'Play'}</i></button>`
   :`<div class="tile next done" style="--c:#1b664d;--i:#fff"><span><b>${old?'That day is done':'Done for today'}</b><span>${won} of ${L.length} solved</span></span><strong>${sum}<small> points</small></strong></div>`;
@@ -108,21 +111,21 @@ const points=l=>worth(cur,l.length,true);
 const typed=x=>x.c[0].replace(/^I am/,'It is').replace(/^I /,'It ').replace(/^You wear me/,'You wear it');
 const VIEW={
 riddle(a,l,s){const n=s?5:l.length+1;return `<ol class="clues">${a.c.map((c,i)=>`<li class="${i<n?'':'off'}">${i<n?esc(c):'Hidden clue'}</li>`).join('')}</ol>`+(s?end(cur,a,l,s):ask(0,'What am I?'))+wrong(a,l)},
-crafting(a,l,s){const f=a.g.map((c,i)=>c?i:-1).filter(i=>i>=0),o=shuf(f.length,a.n.length*57+a.n.charCodeAt(0)+(prac?prac.seed||=1+Math.floor(Math.random()*1e9):day>=FRESH?day*7919:0)).map(i=>f[i]),n=s?f.length:Math.ceil(f.length*(l.length+1)/5),seen=new Set(o.slice(0,n));
+crafting(a,l,s){const f=a.g.map((c,i)=>c?i:-1).filter(i=>i>=0),o=shuf(f.length,a.n.length*57+a.n.charCodeAt(0)+(prac?prac.seed||=1+Math.floor(Math.random()*1e9):day>=FRESH?day*7919:0)).map(i=>f[i]),n=s?f.length:Math.ceil(f.length*(l.length+1)/(HARD?6:5)),seen=new Set(o.slice(0,n));
  return `<div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map((c,i)=>!c?'<span class="sq e" role="img" aria-label="Empty"></span>':seen.has(i)?`<span class="sq" role="img" aria-label="${MATS[c][0]}" title="${MATS[c][0]}">${img(MATS[c][1])}</span>`:'<span class="sq e hid" role="img" aria-label="Hidden"></span>').join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What does it make?'))+wrong(a,l)},
-outline(a,l,s){const h=[typed(a),a.m.length?'Made from '+a.m.join(', ').toLowerCase()+'.':'It is not made from anything.',`Starts with ${a.n[0]}.`];return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Outline of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(0,'Type an item name'))+(s?'':h.slice(0,l.length).map(x=>`<p class="hint">Hint: ${esc(x)}</p>`).join('')+l.filter(n=>twin(n,a.n)).map(n=>`<p class="hint">${esc(n)} has this exact shape, but it is not today’s item.</p>`).join(''))+wrong(a,l)},
+outline(a,l,s){const h=[typed(a),a.m.length?'Made from '+a.m.join(', ').toLowerCase()+'.':'It is not made from anything.',`Starts with ${a.n[0]}.`];return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Outline of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(0,'Type an item name'))+(s?'':h.slice(0,HARD?0:l.length).map(x=>`<p class="hint">Hint: ${esc(x)}</p>`).join('')+l.filter(n=>twin(n,a.n)).map(n=>`<p class="hint">${esc(n)} has this exact shape, but it is not today’s item.</p>`).join(''))+wrong(a,l)},
 item(a,l,s){return (s?end(cur,a,l,s):ask(ITEMS,'Type an item name'))+`<div>${l.map(n=>{const x=ITEMS.find(i=>i.n===n);return `<div class="guess"><h3>${img(x.i,'ic')}${esc(n)}</h3><div class="cells">${compare(x,a).map(c=>`<div class="cell ${c[1]}"><small>${c[0]}</small>${esc(c[2])}${c[3]?`<em>${c[3]}</em>`:''}</div>`).join('')}</div></div>`}).reverse().join('')}</div>${l.length?key('Match','Partly right','No match. Arrows point to the answer: ↑ is higher, ↓ is lower'):''}`},
 recipe(a,l,s){const p=palette(a);if(!draft||draft.k!==a.k||draft.n!==l.length){const m=solved(l,a.g);draft={k:a.k,n:l.length,c:a.g.map((c,i)=>m[i]?c||'':'')}}if(!p.includes(paint)&&paint!=='')paint=p[0];
  const cols=`style="grid-template-columns:repeat(${a.w},max-content)"`;const lm=solved(l,a.g);
- return (s?`<div class="grid big" ${cols}>${a.g.map(c=>sq(c)).join('')}</div>`:`<div class="craft"><div class="grid big" ${cols}>${draft.c.map((c,i)=>sq(c,lm[i]&&(c||'')===(a.g[i]||'')?'y':'',i)).join('')}</div><div><div class="pal">${p.map(c=>`<button type="button" data-p="${c}" aria-pressed="${paint===c}">${img(MATS[c][1],'ic')}${esc(MATS[c][0])}</button>`).join('')}<button type="button" data-p="" aria-pressed="${paint===''}" style="padding-left:12px">Erase</button></div><div class="row"><button class="btn go" id="check" ${draft.c.some(Boolean)?'':'disabled'}>Check recipe</button><button class="btn" id="fill">Fill empty squares</button></div>${l.length>=3?`<p class="hint">Hint: it is a ${esc(((ITEMS.find(i=>i.k===a.k)||{}).t||'Block').toLowerCase())}.</p>`:''}</div></div>`)
+ return (s?`<div class="grid big" ${cols}>${a.g.map(c=>sq(c)).join('')}</div>`:`<div class="craft"><div class="grid big" ${cols}>${draft.c.map((c,i)=>sq(c,lm[i]&&(c||'')===(a.g[i]||'')?'y':'',i)).join('')}</div><div><div class="pal">${p.map(c=>`<button type="button" data-p="${c}" aria-pressed="${paint===c}">${img(MATS[c][1],'ic')}${esc(MATS[c][0])}</button>`).join('')}<button type="button" data-p="" aria-pressed="${paint===''}" style="padding-left:12px">Erase</button></div><div class="row"><button class="btn go" id="check" ${draft.c.some(Boolean)?'':'disabled'}>Check recipe</button><button class="btn" id="fill">Fill empty squares</button></div>${l.length>=3&&!HARD?`<p class="hint">Hint: it is a ${esc(((ITEMS.find(i=>i.k===a.k)||{}).t||'Block').toLowerCase())}.</p>`:''}</div></div>`)
  +(s?end(cur,a,l,s):`<p class="msg">${GAMES.recipe.max-l.length} of ${GAMES.recipe.max} guesses left</p>`)
  +`<div class="old">${minis(a,l)}</div>${l.length?key('Right square','In the recipe, wrong square','Not here. ? means the square is not empty. A plain green square is meant to be empty'):''}`},
 picture(a,l,s){return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'Pixelated picture of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(ITEMS,'Type an item name'))+wrong(a,l)},
-sound(a,l,s){const n=s?a.s.length:Math.min(a.s.length,l.length+1);return `<div class="clips">${a.s.map((c,i)=>`<button type="button" data-s="${i}" ${i<n?'':'disabled'}>${i<n?'Clue '+(i+1):'Locked'}</button>`).join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What makes this sound?'))+(!s&&l.length>=a.s.length?`<p class="hint">Hint: ${{Mob:'it is a mob.',Item:'it is something you hold.',Block:'it is something you build.',World:'it is found in the world.',Nature:'it is something you hear outdoors or in a cave.'}[a.t]}</p>`:'')+wrong(a,l)}};
+sound(a,l,s){const n=s?a.s.length:Math.min(a.s.length,l.length+1);return `<div class="clips">${a.s.map((c,i)=>`<button type="button" data-s="${i}" ${i<n?'':'disabled'}>${i<n?'Clue '+(i+1):'Locked'}</button>`).join('')}</div>`+(s?end(cur,a,l,s):ask(0,'What makes this sound?'))+(!s&&!HARD&&l.length>=a.s.length?`<p class="hint">Hint: ${{Mob:'it is a mob.',Item:'it is something you hold.',Block:'it is something you build.',World:'it is found in the world.',Nature:'it is something you hear outdoors or in a cave.'}[a.t]}</p>`:'')+wrong(a,l)}};
 const wrong=(a,l)=>l.length?`<div class="chips">${l.map(n=>`<span class="${n===a.n?'y':''}">${esc(n)}</span>`).join('')}</div>`:'';
 const key=(y,p,n)=>`<p class="key"><span><i class="y"></i>${y}</span><span><i class="w"></i>${p}</span><span><i></i>${n}</span></p>`;
 
-function pixels(a,l,s){const cv=$('cv'),c=cv.getContext('2d'),im=new Image;im.onload=()=>{const n=s?0:[5,8,11,15,22,32][l.length];c.clearRect(0,0,560,560);if(!n){c.imageSmoothingEnabled=true;c.drawImage(im,40,40,480,480);return}
+function pixels(a,l,s){const cv=$('cv'),c=cv.getContext('2d'),im=new Image;im.onload=()=>{const n=s?0:(HARD?[4,6,8,11]:[5,8,11,15,22,32])[l.length];c.clearRect(0,0,560,560);if(!n){c.imageSmoothingEnabled=true;c.drawImage(im,40,40,480,480);return}
  const t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,n,n);c.imageSmoothingEnabled=false;c.drawImage(t,40,40,480,480)};im.src=file('i/'+a.i)}
 function shade(a,s){const cv=$('cv'),c=cv.getContext('2d'),im=new Image;im.onload=()=>{c.clearRect(0,0,560,560);c.globalCompositeOperation='source-over';c.drawImage(im,40,40,480,480);if(!s){c.globalCompositeOperation='source-in';c.fillStyle='#0b1117';c.fillRect(0,0,560,560)}};im.src=file('i/'+a.i)}
 function play(i){const a=ans('sound');if(audio)audio.pause();audio=new Audio(file('s/'+a.s[i]+'.mp3'));const b=document.querySelector(`[data-s="${i}"]`);b?.classList.add('play');audio.onended=audio.onpause=()=>b?.classList.remove('play');audio.play().catch(()=>b?.classList.remove('play'))}
@@ -134,16 +137,16 @@ function shareText(g){const l=guesses(g),a=ans(g),s=state(g),E={y:'🟩',w:'🟨
  return `Go Deep ${GAMES[g].n} #${day+1} ${s==='won'?l.length:'X'}/${GAMES[g].max}${g==='riddle'&&s==='won'?` (${points(l)} points)`:''}\n${body}\n${SITE}`}
 function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.g[x]?.length)||ORDER.find(x=>{if(x===g)return;const q=prac;prac=null;const r=!state(x);prac=q;return r});
  const ic=a.i||(ITEMS.find(i=>i.n===a.n)||{}).i;
- return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${s==='won'?`Solved in ${l.length} of ${GAMES[g].max}.`:'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
+ return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${s==='won'?`Solved in ${l.length} of ${GAMES[g].max}.`:'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p&&!HARD?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
 
-const HOW=g=>GAMES[g].how;
-function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
+const HOW=g=>!HARD?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
+function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=HARD?'Hard':prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
  $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
  if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
-const hashTo=h=>{try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
+const hashTo=h=>{if(HARD)return;try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
 let homeY=0;
-function open(g,quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();if(!cur&&!$('home').hidden)homeY=scrollY;cur=g;draft=null;const old=shown!==null&&shown!==day;prac=old?replay[shown+g]||={g,a:answers(shown)[g],list:[],d:shown}:null;showScreen('game');if(!quiet)hashTo(g);draw();scrollTo(0,0)}
+function open(g,quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();if(!cur&&!$('home').hidden)homeY=scrollY;cur=g;draft=null;const old=shown!==null&&shown!==day;prac=old?replay[shown+g]||={g,a:answers(shown)[g],list:[],d:shown}:null;if(HARD)prac=replay[g]||={g,a:deal(g),list:[]};showScreen('game');if(!quiet)hashTo(g);draw();scrollTo(0,0)}
 function home(quiet){if(audio)audio.pause();window.PARTY?.stop();window.ACCT?.stop();cur=null;prac=null;showScreen('home');if(!quiet)hashTo('');draw();friends();scrollTo(0,homeY)}
 $('home-btn').onclick=()=>home();$('tiles').onclick=e=>{const b=e.target.closest('[data-g]');if(b)open(b.dataset.g)};
 $('past').onclick=e=>{const b=e.target.closest('[data-d]');if(b){shown=+b.dataset.d;tiles();$('tiles').scrollIntoView({block:'center'})}};
@@ -152,7 +155,7 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
  if(D.g)open(D.g);else if(D.s)play(+D.s);else if('p' in D){paint=D.p;draw()}
  else if(D.c){draft.c[D.c]=draft.c[D.c]===paint?'':paint;draw();document.querySelector(`[data-c="${D.c}"]`).focus({preventScroll:true})}
  else if(b.id==='fill'){{const g=ans('recipe'),m=solved(guesses('recipe'),g.g);draft.c=draft.c.map((c,i)=>c||(m[i]?'':paint))}draw()}else if(b.id==='check')add('recipe',[...draft.c]);
- else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};draft=null;draw()}
+ else if(b.id==='prac'){prac={g:cur,a:deal(cur),list:[]};if(HARD)replay[cur]=prac;draft=null;draw()}
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
 // ---- friends board: needs a Google account, see account.js ----
