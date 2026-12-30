@@ -58,6 +58,12 @@ function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();
 const madeIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-made'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keep=l=>{try{localStorage.setItem('gd-made',JSON.stringify(l))}catch(e){}};
 // ones you ran out of guesses on, until you make them
 const failedIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-failed'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keepFailed=l=>{try{localStorage.setItem('gd-failed',JSON.stringify(l))}catch(e){}};
+// hard mode counters. Named answers are counted once each. Connections and Order are new every time, so every game counts
+const counts=()=>{try{const c=JSON.parse(localStorage.getItem('gd-count'));return c&&typeof c==='object'?c:{}}catch(e){return {}}},endless=g=>g==='links'||g==='order',
+tally=g=>{const t=counts()[g];return endless(g)?{w:num(t?.w),f:num(t?.f)}:{w:Array.isArray(t?.w)?t.w:[],f:Array.isArray(t?.f)?t.f:[]}};
+function count(g,n,won){const c=counts(),t=tally(g);if(endless(g))t[won?'w':'f']++;else{t.f=t.f.filter(x=>x!==n);if(!t.w.includes(n)){if(won)t.w.push(n);else t.f.push(n)}}c[g]=t;try{localStorage.setItem('gd-count',JSON.stringify(c))}catch(e){}}
+function counter(g){if(!HARD||g==='make')return '';const t=tally(g);if(endless(g))return `<p class="hint">Solved: ${t.w} · Failed: ${t.f}</p>`;
+ const all=new Set(LIST[g].map(x=>x.n)),of=l=>l.filter(n=>all.has(n)).length;return `<p class="hint">Solved: ${of(t.w)} of ${all.size} · Failed: ${of(t.f)}</p>`}
 // the table is 5 by 4. A recipe can be placed anywhere on it, so it is slid to where most squares line up
 const TW=5,TH=4,line=(x,a)=>{const h=a.g.length/a.w;let best;for(let dy=0;dy<=TH-h;dy++)for(let dx=0;dx<=TW-a.w;dx++){const t=Array(TW*TH).fill('');a.g.forEach((c,i)=>t[(dy+Math.floor(i/a.w))*TW+dx+i%a.w]=c);const n=t.filter((c,i)=>c&&x[i]===c).length;if(!best||n>best.n)best={t,n}}return best.t};
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
@@ -86,6 +92,7 @@ const groupOf=(a,x)=>a.sets.find(s=>x.every(n=>s.items.includes(n))),found=(a,l)
 const state=g=>{const l=guesses(g);if(g==='order'){if(!l.length)return '';return l[l.length-1].every((n,i)=>n===ans(g).right[i].n)?'won':l.length>=GAMES[g].max?'lost':''}if(g==='links'){if(!l.length)return '';const n=found(ans(g),l).length;return n===4?'won':l.length-n>=4?'lost':''}return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
+ if(HARD&&s&&g!=='make')count(g,ans(g).n,s==='won');
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()}
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
@@ -169,7 +176,7 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
 
 const HOW=g=>!HARD||g==='make'?GAMES[g].how:g==='outline'?'Name the item from its outline. There are no hints here.':GAMES[g].how.replace(/today’s item/,'the hidden item');
 function draw(){sync();if(!cur){tiles();clock();return}const g=cur,a=ans(g),l=guesses(g),s=state(g);$('crumb').textContent=HARD?'Hard':prac?(prac.d!=null?'Day '+(prac.d+1)+' replay':'Practice'):'Day '+(day+1);
- $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
+ $('game').innerHTML=`<h2>${GAMES[g].n}</h2><p class="lede">${HOW(g)}</p>`+counter(g)+VIEW[g](a,l,s)+(s?'<div id="tried"></div>':'');if(s)tried();
  if(g==='picture')pixels(a,l,s);if(g==='outline')shade(a,s);if(!s&&g!=='recipe'&&g!=='make'&&g!=='links'&&g!=='order')wire(g==='sound'?[...SOUNDS,...SOUND_EXTRA.filter(n=>n!=='Spider'&&n!=='Crab'&&!SOUNDS.some(x=>x.n===n)).map(n=>({n}))]:g==='crafting'?[...RECIPES,...ITEMS.filter(x=>x.m.length&&!RECIPES.some(r=>r.n===x.n))]:ITEMS);clock()}
 function showScreen(v){$('home').hidden=v!=='home';$('play').hidden=v==='home';document.body.dataset.view=v}
 const hashTo=h=>{if(HARD)return;try{history.pushState(null,'',h?'#'+h:location.pathname)}catch(e){}};
