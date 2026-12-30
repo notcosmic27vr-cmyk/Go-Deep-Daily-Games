@@ -145,3 +145,4 @@ body[data-view=home]{background:none;--g5:#a9c6cc}
 html:has(body[data-view=home]){background:#0e2a31}
 #menubg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;display:none;background:#1a2a30}
 body[data-view=home] #menubg{display:block}
+.cell em{display:block;margin-top:4px;padding-top:4px;border-top:1px solid #ffffff40;font:700 13px/1.25 Quantico,sans-serif}.cell.y em,.cell.w em{border-color:#0004}
