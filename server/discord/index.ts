@@ -8,6 +8,10 @@ const HARD_GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 3], cr
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 // names are typed by players, so nothing in them may turn into formatting, links or pings
 const safe = (s: unknown) => String(s ?? "").slice(0, 40).replace(/([\\*_~`|>#\[\]()<:@\-.!])/g, "\\$1");
+// the owner's guesses at who guest numbers are, loaded before anything is written
+let NOTES: Record<string, string> = {};
+const guess = (n: unknown) => NOTES[String(Number(n))] ? ` \\(maybe ${safe(NOTES[String(Number(n))])}\\)` : "";
+const who = (name: unknown) => safe(name) + guess(/^Guest (\d+)$/.exec(String(name))?.[1]);
 const rpc = async (f: string, b: unknown = {}) => {
   const r = await fetch(`${BASE}/rest/v1/rpc/${f}`, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(b) });
   if (!r.ok) throw new Error(f + " " + r.status + " " + (await r.text()).slice(0, 200));
@@ -34,7 +38,7 @@ const tried = (g: string, list: unknown) => {
 const detail = (d: { name: string; day: number; rows: { game: string; guesses: number; won: boolean; list: unknown }[] }) => {
   let text = d.rows.filter((x) => GAMES[x.game]).map((x) => { const t = tried(x.game, x.list); return `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})\n||${t.length > 600 ? t.slice(0, 600).replace(/\\+$/, "") + "…" : t}||`; }).join("\n") || "Nothing finished that day";
   if (text.length > 3600) text = text.slice(0, text.lastIndexOf("\n", 3600)) + "\n…";
-  return { embeds: [{ title: `${safe(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }] };
+  return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }] };
 };
 
 async function setup() {
@@ -50,7 +54,7 @@ async function setup() {
   const want = `${(own || "⛏️ Daily Go Deep puzzles\n🏆 Leaderboards and streaks\n🍄 Boomshroom Party").slice(0, 280)}\n\n**▶ Play today’s puzzles**\n${SITE}`;
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, autocomplete: true, max_length: 16 }, { name: "guest", description: "A guest number, instead of a username", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }, { name: "detailed", description: "Show what they guessed, hidden behind spoilers. Only you see it", type: 5 }, { name: "day", description: "With detailed: which day (today if left out)", type: 4, min_value: 1 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, autocomplete: true, max_length: 16 }, { name: "guest", description: "A guest number, instead of a username", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }, { name: "detailed", description: "Show what they guessed, hidden behind spoilers. Only you see it", type: 5 }, { name: "day", description: "With detailed: which day (today if left out)", type: 4, min_value: 1 }] }, { name: "nickname", description: "Note who you think a guest is", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "guest", description: "The guest number", type: 4, required: true, min_value: 1 }, { name: "name", description: "Who you think it is. Leave out to remove it", type: 3, max_length: 20 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
   // can it see the channels it posts in, and is the role to ping in that server?
   const look = async (id?: string, ping = c.ping) => { if (!id) return null; try { const ch = await discord(`/channels/${id}`); return { name: ch.name, role: (await discord(`/guilds/${ch.guild_id}/roles`)).some((x: { id: string }) => x.id === ping) }; } catch (x) { return String(x).slice(0, 160); } };
@@ -70,15 +74,15 @@ function line(e: any) {
   if (e.kind === "join") return `👋 **${safe(i.name)}** joined **${safe(i.host)}**’s Boomshroom lobby (${Number(i.count)} of 10)`;
   // deno-lint-ignore no-explicit-any
   if (e.kind === "party") return `💥 Boomshroom game over. ${(i.players ?? []).map((p: any) => `${p.won ? "👑 " : ""}**${safe(p.name)}** ${p.points}`).join(", ")}`;
-  if (i.signin) return `🔑 **Guest ${Number(i.n)}** has signed in as **${safe(i.name)}**`;
+  if (i.signin) return `🔑 **Guest ${Number(i.n)}${guess(i.n)}** has signed in as **${safe(i.name)}**`;
   if (i.practice) {
     const [name, max] = (i.hard && HARD_GAMES[i.game]) || GAMES[i.game];
     const how = !i.won ? "missed" : i.game === "rush" ? `made ${11 - i.guesses}` : i.game === "links" ? "solved" : `${i.guesses}/${max}`;
     const far = i.done == null ? "" : (i.total ? ` · ${i.done} of ${i.total} done` : ` · ${i.done} solved`) + (i.failed == null ? "" : ` · ${i.failed} failed`);
-    const all = i.fails == null ? "" : `\n🎉 **${safe(i.name)}** completed ${name}${i.hard ? " (hard)" : ""}: all ${i.total}, with ${i.fails} ${i.fails === 1 ? "fail" : "fails"}`;
-    return `🏋️ **${safe(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${plain(String(i.answer).slice(0, 200))}` : ""}${all}`;
+    const all = i.fails == null ? "" : `\n🎉 **${who(i.name)}** completed ${name}${i.hard ? " (hard)" : ""}: all ${i.total}, with ${i.fails} ${i.fails === 1 ? "fail" : "fails"}`;
+    return `🏋️ **${who(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${plain(String(i.answer).slice(0, 200))}` : ""}${all}`;
   }
-  return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
+  return `${i.won ? "✅" : "❌"} **${who(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
 // one suggestion as a message. suggest is "server/channel". The buttons only change this message: nobody is told
 const IDEA: Record<string, [string, number]> = { new: ["Not reviewed", 0xffb02e], accepted: ["Accepted", 0x5fd0a8], denied: ["Denied", 0x99383a], done: ["Implemented", 0x5865f2] };
@@ -97,7 +101,7 @@ async function board(week: boolean, day?: number) {
     // a bar for how far they are, then whichever is shorter: what is left or what they played
     const all = Object.keys(GAMES), done = all.filter((k) => u.done.includes(k)), left = all.filter((k) => !u.done.includes(k)), names = (l: string[]) => l.map((k) => GAMES[k][0]).join(", ");
     const bar = "▰".repeat(done.length) + "▱".repeat(left.length), note = !left.length ? "All done ✅" : left.length <= done.length ? `Left: ${names(left)}` : `Only played: ${names(done)}`;
-    const t = open ? `**${shown + 1}. ${safe(u.n)}** · ${u.p} points\n${bar} ${done.length}/${all.length}\n${note}\n\n` : `**${shown + 1}. ${safe(u.n)}** · ${u.p} points · ${u.g} ${u.g === 1 ? "game" : "games"}\n`;
+    const t = open ? `**${shown + 1}. ${who(u.n)}** · ${u.p} points\n${bar} ${done.length}/${all.length}\n${note}\n\n` : `**${shown + 1}. ${who(u.n)}** · ${u.p} points · ${u.g} ${u.g === 1 ? "game" : "games"}\n`;
     if (text.length + t.length > 3900) break; text += t; shown++;
   }
   const title = week ? `Weekly leaderboard (days ${r.from} to ${r.to})` : r.day === r.today ? `Today’s leaderboard (day ${r.day})` : `Leaderboard for day ${r.day}`;
@@ -109,6 +113,7 @@ async function alerts() {
   const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
   const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
   const done = (ids: number[]) => rpc("bot_done", { p_ids: ids });
+  NOTES = await rpc("bot_notes") ?? {};
   let text = "", ids: number[] = [], bad = "", to: string | undefined;
   const flush = async () => { if (!ids.length) return; const [t, i] = [text, ids]; text = ""; ids = []; if (t) await send(c, t, undefined, to); await done(i); };
   // each one stands alone: whatever fails stays in the list and is tried again within a minute or so
@@ -151,6 +156,7 @@ async function command(req: Request, body: string) {
     if (!c.helpers?.includes(user)) return say({ content: "Only uklas can press that one." });
     const d = await rpc("bot_idea", { p_id: Number(vote[2]), p_vote: vote[1] }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
   }
+  if (may) NOTES = await rpc("bot_notes") ?? {};
   // the day buttons only work for whoever ran the command
   const step = i.type === 3 && may ? String(i.data?.custom_id).match(/^day:(?:back|next):(\d{1,5})$/) : null;
   if (step && user !== (i.message?.interaction_metadata?.user?.id ?? i.message?.interaction?.user?.id)) return say({ content: "Only the person who ran this command can press that. Run /daily to get your own." });
@@ -171,6 +177,13 @@ async function command(req: Request, body: string) {
     return say({ flags: hush ? 64 : 0, embeds: [{ title: `Players (${all.length})`, color: 0xc8125f, description: text.trim() || "Nobody has an account yet.", footer: all.length > shown ? { text: `Showing the top ${shown}` } : undefined }] });
   }
   if (i.data?.name === "daily" || i.data?.name === "weekly") return say({ flags: hush ? 64 : 0, ...await board(i.data.name === "weekly", opt("day")) });
+  if (i.data?.name === "nickname") {
+    if (!mine) return say({ content: "Only the owner of Go Deep Daily can use this." });
+    const n = Number(opt("guest")), note = String(opt("name") ?? "").replace(/\s+/g, " ").trim().slice(0, 20);
+    if (!await rpc("bot_guest_note", { p_n: n, p_note: note })) return say({ content: `There is no Guest ${n}.` });
+    NOTES = { ...NOTES, [n]: note };
+    return say({ content: note ? `Guest ${n} will now show as **Guest ${n}${guess(n)}**.` : `Took the name off Guest ${n}.` });
+  }
   if (i.data?.name === "rooms") {
     const all = await rpc("bot_lobbies"); let text = "", left = 0;
     for (const r of all) {
@@ -190,7 +203,7 @@ async function command(req: Request, body: string) {
     if (!g) return say({ content: `There is no Guest ${Number(no)}.` });
     const list = g.today.map((x: any) => `${x.won ? "✅" : "❌"} ${GAMES[x.game][0]}: ${result(x.game, x.guesses, x.won)}`).join("\n") || "Nothing finished today";
     const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value), inline });
-    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Guest ${Number(no)}`, color: 0xc8125f, fields: [f("Points", g.points), f("Solved", `${g.solved} of ${g.played}`), f("Days played", g.days), ...(g.name ? [f("Signed in as", safe(g.name))] : []), f("Today", list, false), f("Not done yet", notDone(g.today), false)], footer: { text: "Daily games only, from Dec 30, for up to 90 days" } }] });
+    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Guest ${Number(no)}${guess(no)}`, color: 0xc8125f, fields: [f("Points", g.points), f("Solved", `${g.solved} of ${g.played}`), f("Days played", g.days), ...(g.name ? [f("Signed in as", safe(g.name))] : []), f("Today", list, false), f("Not done yet", notDone(g.today), false)], footer: { text: "Daily games only, from Dec 30, for up to 90 days" } }] });
   }
   if (!text) return say({ content: "Give a username or a guest number." });
   const more = hush && mine; // friends lists and visit times are for the owner only
