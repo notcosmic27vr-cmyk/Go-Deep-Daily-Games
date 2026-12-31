@@ -117,13 +117,19 @@ const guestKey=()=>{try{let k=localStorage.getItem('gd-guest');if(!k){k=[...cryp
 let claimed='';
 function claimGuest(token){let k=null;try{k=localStorage.getItem('gd-guest')}catch(e){}if(!k||claimed===token||!ON)return;claimed=token;rpc('guest_signed_in',{p_token:token,p_guest:k}).catch(()=>{claimed=''})}
 
+// a finished practice game, for the owner's channel: the result, the answer and in hard mode how far through they are
+function practiced(g,won){const a=ans(g);let A=me();if(HARD)try{A=JSON.parse(localStorage.getItem('gd-account'))}catch(e){} // the hard page has no sign-in of its own
+ let done=null,total=null;if(HARD){if(g==='make'){done=madeIt().length;total=RECIPES.length}else if(g==='links'||g==='order')done=tally(g).w;else if(g!=='rush'){const all=new Set(LIST[g].map(x=>x.id||x.n)),w=tally(g).w;done=w.filter(n=>all.has(n)).length;total=all.size}}
+ const answer=g==='rush'?null:g==='number'?`${a.id}: ${a.v}`:g==='scratch'?`${a.v} ${a.m} for ${a.n}`:g==='links'?a.sets.map(x=>x.name).join(', '):g==='order'?a.right.map(x=>x.n).join(', '):a.n;
+ rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:won,p_token:A?.token||null,p_guest:A?.name?null:guestKey(),p_hard:HARD,p_answer:answer&&answer.replace(/[’]/g,"'").replace(/[^A-Za-z0-9 ()':,.+-]/g,' ').slice(0,200),p_done:done,p_total:total}).catch(()=>{})}
+
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(HARD&&s&&g!=='make')count(g,ans(g).id||ans(g).n,s==='won');
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()
   // signed out players are only reported as a guest, with no name
   if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_guest:guestKey()}).catch(()=>{})}
- else if(s&&ON&&!HARD)rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_token:me()?.token||null,p_guest:me()?.name?null:guestKey()}).catch(()=>{});
+ else if(s&&ON)practiced(g,s==='won');
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
 
