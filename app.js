@@ -266,6 +266,10 @@ $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)re
  else if(b.id==='back'){shown=null;open(cur,1)}
  else if(b.id==='share')navigator.clipboard.writeText(shareText(cur)).then(()=>b.textContent='Copied',()=>b.textContent='Could not copy')};
 // Enter on a finished practice game deals the next one. The Enter that sent the last guess does not count
+// Sound: the number keys play the clues, also from inside the guess box (no sound has a number in its name)
+addEventListener('keydown',e=>{if(cur!=='sound'||e.ctrlKey||e.metaKey||e.altKey||!/^[1-9]$/.test(e.key))return;const b=document.querySelector(`[data-s="${e.key-1}"]`);if(!b?.offsetParent)return;e.preventDefault();if(!b.disabled&&!e.repeat)play(e.key-1)});
+// clicking a clue leaves you typing where you were
+addEventListener('mousedown',e=>{if(e.target.closest?.('[data-s]'))e.preventDefault()});
 addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat||e.defaultPrevented||e.target.closest?.('button,a,input,textarea'))return;
  if($('play').hidden||!cur||!prac||prac.d!=null||!state(cur))return;e.preventDefault();$('prac')?.click();$('q')?.focus({preventScroll:true})});
 $('game').addEventListener('submit',e=>{if(e.target.id!=='nform')return;e.preventDefault();const v=$('num').value;if(!(+v>0)||!/^\d{1,6}(\.\d{1,3})?$/.test(v))return;add(cur,v);$('num')?.focus({preventScroll:true})});
