@@ -62,6 +62,21 @@ const plain = (s: string) => s.replace(/([\\*_~`|>#\[\]()<:@\-.!])/g, "\\$1");
 const ideaCard = (d: any) => ({ embeds: [{ title: `Suggestion ${d.id}`, description: plain(d.text), color: IDEA[d.status][1], fields: d.vote ? [{ name: "Baby uklas votes", value: VOTE[d.vote] }] : [], footer: { text: `From ${d.name ?? "a guest"}. ${IDEA[d.status][0]}` } }], allowed_mentions: { parse: [] },
   components: [{ type: 1, components: ([["accepted", "Accept", 3], ["denied", "Deny", 4], ["done", "Implemented", 1]] as [string, string, number][]).map(([to, label, style]) => ({ type: 2, style, label, custom_id: `idea:${to}:${d.id}`, disabled: d.status === to })) },
     { type: 1, components: ["accept", "deny"].map((v) => ({ type: 2, style: 2, label: "Baby uklas " + v, custom_id: `vote:${v}:${d.id}`, disabled: d.vote === v })) }] });
+// the daily or weekly leaderboard. A daily one has buttons to step through the days
+async function board(week: boolean, day?: number) {
+  const r: { day: number; today: number; from: number; to: number; list: { n: string; p: number; g: number; done: string[] }[] } = week ? await rpc("bot_week") : await rpc("bot_daily", { p_day: day ?? null });
+  const open = !week && (r.day === r.today || r.day > 3); // days before 4 did not have every game
+  let text = "", shown = 0;
+  for (const u of r.list) {
+    const left = open ? Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]) : [];
+    const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${open ? (left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅") + "\n\n" : ""}`;
+    if (text.length + t.length > 3900) break; text += t; shown++;
+  }
+  const title = week ? `Weekly leaderboard (days ${r.from} to ${r.to})` : r.day === r.today ? `Today’s leaderboard (day ${r.day})` : `Leaderboard for day ${r.day}`;
+  const step = (to: number, label: string, off: boolean, id: string) => ({ type: 2, style: 2, label, custom_id: `day:${id}:${to}`, disabled: off });
+  return { embeds: [{ title, color: 0xc8125f, description: text.trim() || "Nobody has finished a game.", footer: r.list.length > shown ? { text: `Showing the top ${shown} of ${r.list.length}` } : undefined }],
+    components: week ? [] : [{ type: 1, components: [step(r.day - 1, "◀ Day before", r.day <= 1, "back"), step(r.day + 1, "Day after ▶", r.day >= r.today, "next")] }] };
+}
 async function alerts() {
   const c = await conf(); if (!c || !TOKEN()) return json({ ok: true });
   const list = await rpc("bot_take"); if (!list.length) return json({ ok: true });
@@ -108,6 +123,9 @@ async function command(req: Request, body: string) {
     if (!c.helpers?.includes(user)) return say({ content: "Only uklas can press that one." });
     const d = await rpc("bot_idea", { p_id: Number(vote[2]), p_vote: vote[1] }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
   }
+  // the day buttons: the owner and helpers both get these
+  const step = i.type === 3 && may ? String(i.data?.custom_id).match(/^day:(?:back|next):(\d{1,5})$/) : null;
+  if (step) return json({ type: 7, data: { ...await board(false, Number(step[1])), allowed_mentions: { parse: [] } } });
   if (!may || (i.type === 3 && !mine)) return say({ content: "Only the owner of Go Deep Daily can use this." });
   if (i.type === 3) {
     const [, to, id] = String(i.data?.custom_id).match(/^idea:(accepted|denied|done):(\d{1,15})$/) ?? []; if (!to) return say({ content: "That button does not work anymore." });
@@ -123,18 +141,7 @@ async function command(req: Request, body: string) {
     for (const u of all) { const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p ?? 0} points\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: `Players (${all.length})`, color: 0xc8125f, description: text.trim() || "Nobody has an account yet.", footer: all.length > shown ? { text: `Showing the top ${shown}` } : undefined }] });
   }
-  if (i.data?.name === "daily" || i.data?.name === "weekly") {
-    const week = i.data.name === "weekly", r: { day: number; today: number; from: number; to: number; list: { n: string; p: number; g: number; done: string[] }[] } = week ? await rpc("bot_week") : await rpc("bot_daily", { p_day: opt("day") ?? null });
-    const open = !week && (r.day === r.today || r.day > 3); // days before 4 did not have every game
-    let text = "", shown = 0;
-    for (const u of r.list) {
-      const left = open ? Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]) : [];
-      const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${open ? (left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅") + "\n\n" : ""}`;
-      if (text.length + t.length > 3900) break; text += t; shown++;
-    }
-    const title = week ? `Weekly leaderboard (days ${r.from} to ${r.to})` : r.day === r.today ? `Today’s leaderboard (day ${r.day})` : `Leaderboard for day ${r.day}`;
-    return say({ flags: hush ? 64 : 0, embeds: [{ title, color: 0xc8125f, description: text.trim() || "Nobody has finished a game.", footer: r.list.length > shown ? { text: `Showing the top ${shown} of ${r.list.length}` } : undefined }] });
-  }
+  if (i.data?.name === "daily" || i.data?.name === "weekly") return say({ flags: hush ? 64 : 0, ...await board(i.data.name === "weekly", opt("day")) });
   if (i.data?.name === "rooms") {
     const all = await rpc("bot_lobbies"); let text = "", left = 0;
     for (const r of all) {
