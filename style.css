@@ -183,3 +183,4 @@ body[data-view=home] #menubg{display:block}
 @media(max-width:640px){.partybtn{gap:16px;padding:16px}.partybtn b{font-size:27px}.partybtn small{font-size:14px}}
 /* the big card keeps its own shape and follows you down the list */
 @media(min-width:821px){#tiles>.next{align-self:start;position:sticky;top:20px}}
+.toolslink{display:flex;align-items:center;gap:16px;margin:0 0 6px;padding:14px 18px;border:2px solid var(--gold);border-radius:14px;background:#132a31;color:#fff;text-decoration:none}.toolslink:hover{background:#1a363f}.toolslink span{flex:1;min-width:0}.toolslink b{display:block;font:400 28px/1.15 var(--disp)}.toolslink small{display:block;font-size:15px;opacity:.85}.toolslink i{font-style:normal;margin:0}#home .ai{margin:0 0 20px;color:var(--g5);font-size:14px}
