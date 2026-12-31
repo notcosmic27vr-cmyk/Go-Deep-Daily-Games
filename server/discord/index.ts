@@ -1,6 +1,7 @@
 // Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
 // Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers, plus the Discord accounts listed in the settings as helpers.
-import { DAYS, MATS } from "./days.ts";
+import { MATS } from "./days.ts";
+import { show } from "./show.ts";
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
 const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5], zoom: ["Zoom", 5], number: ["Guess the Number", 6], scratch: ["From Scratch", 10], rush: ["Craft Rush", 10] };
@@ -28,38 +29,28 @@ const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf")
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
 const notDone = (today: { game: string }[]) => Object.keys(GAMES).filter((k) => !today.some((x) => x.game === k)).map((k) => GAMES[k][0]).join(", ") || "All done ✅";
-// one game's guesses as a line of text. The list comes from a player's browser, so every part of it is cleaned
-const tried = (g: string, list: unknown) => {
-  if (!Array.isArray(list)) return "not saved";
-  const word = (x: unknown) => safe(String(x).replace(/^resource_/, "").replace(/_/g, " "));
-  if (g === "rush") return list.filter((x) => x !== "+" && x !== "*").map(word).join(", ") || "nothing made";
-  if (g === "recipe") return list.map((grid) => { const n: Record<string, number> = {}; for (const c of Array.isArray(grid) ? grid : []) if (c) n[word(c)] = (n[word(c)] ?? 0) + 1; return Object.entries(n).map(([k, v]) => `${v}× ${k}`).join(", ") || "empty"; }).join(" → ");
-  return list.map(word).join(" → ");
-};
-// the Rebuild guesses as squares of the bot's own emoji, coloured the way the site colours them. null if they cannot be drawn
-const grids = (list: unknown, day: number, won: boolean, emoji: Record<string, string>) => {
-  if (!Array.isArray(list) || !DAYS[day - 1]) return null;
-  const [w, code] = DAYS[day - 1], all = list.filter(Array.isArray).slice(0, 6).map((g) => (g as unknown[]).map((c) => typeof c === "string" ? c : ""));
-  let ans = [...code].map((c) => c === "." ? "" : MATS[parseInt(c, 36)]);
-  const last = all.at(-1); if (won && last) ans = last; // a winning guess is the answer, even if the recipes have changed since days.ts was made
-  const out: string[] = [];
-  for (const x of all.filter((g) => g.length === ans.length)) {
-    const mark = x.map((c, i) => c === ans[i] ? "y" : "n"), pool: Record<string, number> = {};
-    ans.forEach((c, i) => { if (c && mark[i] !== "y") pool[c] = (pool[c] ?? 0) + 1; });
-    x.forEach((c, i) => { if (c && mark[i] === "n" && pool[c] > 0) { pool[c]--; mark[i] = "w"; } });
-    const cells = x.map((c, i) => { const n = c ? mark[i] + MATS.indexOf(c) : mark[i] === "y" ? "ey" : "en"; return emoji[n] ? `<:${n}:${emoji[n]}>` : ""; });
-    if (cells.some((c) => !c)) return null;
-    out.push(`||${Array.from({ length: Math.ceil(cells.length / w) }, (_, r) => cells.slice(r * w, r * w + w).join("")).join("\n")}||`);
-  }
-  return out.length ? out.join("\n\n") : null;
-};
-const detail = (d: { name: string; day: number; rows: { game: string; guesses: number; won: boolean; list: unknown }[] }, emoji: Record<string, string> = {}) => {
-  const r = d.rows.find((x) => x.game === "recipe"), drawn = r ? grids(r.list, d.day, r.won, emoji) : null;
-  let text = d.rows.filter((x) => GAMES[x.game]).map((x) => { const t = x.game === "recipe" && drawn ? null : tried(x.game, x.list); return `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})${t === null ? " · squares below" : `\n||${t.length > 600 ? t.slice(0, 600).replace(/\\+$/, "") + "…" : t}||`}`; }).join("\n") || "Nothing finished that day";
+const KEY_RECIPE = "Green: right. Gold: wrong square. Grey: not there. ?: that square is not empty";
+type Row = { game: string; guesses: number; won: boolean; list: unknown };
+const detail = (d: { name: string; day: number; rows: Row[] }, emoji: Record<string, string> = {}) => {
+  // Rebuild's squares are long, so they get a box of their own
+  const r = d.rows.find((x) => x.game === "recipe"), drawn = r ? show("recipe", r.list, d.day, r.won, safe, emoji) : null;
+  let text = d.rows.filter((x) => GAMES[x.game]).map((x) => {
+    const head = `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})`;
+    if (x.game === "recipe") return `${head}${drawn ? " · squares below" : "\nnot saved"}`;
+    return `${head}\n||${show(x.game, x.list, d.day, x.won, safe) ?? "not saved"}||`;
+  }).join("\n") || "Nothing finished that day";
   const max = Math.min(3600, 5500 - (drawn?.length ?? 0)); // Discord allows 6000 characters over both boxes
-  if (text.length > max) text = text.slice(0, text.lastIndexOf("\n", max)) + "\n…";
-  return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }, ...(drawn ? [{ title: "Rebuild", color: 0xd98a1f, description: drawn, footer: { text: "Green: right. Gold: wrong square. Grey: not there. ?: that square is not empty" } }] : [])] };
+  if (text.length > max) text = text.slice(0, text.lastIndexOf("\n||", max)) + "\n…";
+  return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }, ...(drawn ? [{ title: "Rebuild", color: 0xd98a1f, description: `||${drawn}||`, footer: { text: KEY_RECIPE } }] : [])] };
 };
+
+// the box under a finished game in the channel: how they did it, behind a spoiler bar
+async function how(info: { name: string; day: number; game: string }, emoji?: Record<string, string>) {
+  const n = /^Guest (\d+)$/.exec(info.name)?.[1];
+  const d = await rpc("bot_detail", { p_name: n ? null : info.name, p_guest: n ? Number(n) : null, p_day: info.day });
+  const x: Row | undefined = d?.rows.find((r: Row) => r.game === info.game), t = x && show(x.game, x.list, d.day, x.won, safe, emoji);
+  return t ? { color: x!.won ? 0x5fd0a8 : 0x99383a, description: `||${t.slice(0, 3900)}||`, ...(x!.game === "recipe" ? { footer: { text: KEY_RECIPE } } : {}) } : null;
+}
 
 async function setup() {
   if (!TOKEN()) return json({ ok: false, say: "DISCORD_TOKEN is not set yet." });
@@ -92,9 +83,9 @@ async function setup() {
   // deno-lint-ignore no-explicit-any
   return json({ ok: true, emoji: Object.keys(c.emoji ?? {}).length, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), practice: await look(c.practice), suggest: await look(c.suggest?.split("/")[1], c.suggestPing), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
 }
-async function send(c: Conf, content: string, ping?: string, to?: string) {
+async function send(c: Conf, content: string, ping?: string, to?: string, embed?: unknown) {
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
-  return await discord(`/channels/${to ?? c.dm}/messages`, "POST", { content: (ping ? `<@&${ping}> ` : "") + content.slice(0, 1950), allowed_mentions: ping ? { roles: [ping] } : { parse: [] }, flags: 4 });
+  return await discord(`/channels/${to ?? c.dm}/messages`, "POST", { content: (ping ? `<@&${ping}> ` : "") + content.slice(0, 1950), allowed_mentions: ping ? { roles: [ping] } : { parse: [] }, ...(embed ? { embeds: [embed] } : { flags: 4 }) }); // flags 4 stops link previews, and would hide our own box too
 }
 // deno-lint-ignore no-explicit-any
 function line(e: any) {
@@ -159,6 +150,10 @@ async function alerts() {
     else if (e.kind === "idea") { await attempt(flush); await attempt(async () => {
       const d = await rpc("bot_idea", { p_id: e.info.id }); if (d && c.suggest) { const m = await discord(`/channels/${c.suggest.split("/")[1]}/messages`, "POST", { ...ideaCard(d), ...(c.suggestPing ? { content: `<@&${c.suggestPing}>`, allowed_mentions: { roles: [c.suggestPing] } } : {}) }); await rpc("bot_idea", { p_id: d.id, p_link: `${c.suggest}/${m.id}` }); }
       await done([e.id]);
+    }); }
+    else if (e.kind === "score" && e.info && !e.info.practice && !e.info.signin) { await attempt(flush); await attempt(async () => {
+      let box = null; try { box = await how(e.info, c.emoji); } catch (x) { console.error(String(x)); } // the result still goes out without it
+      await send(c, line(e), undefined, c.scores, box ?? undefined); await done([e.id]);
     }); }
     else { const t = e.info ? line(e) : "", where = e.kind === "score" ? (e.info?.practice && c.practice) || c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }
