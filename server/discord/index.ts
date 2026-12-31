@@ -30,7 +30,7 @@ async function setup() {
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
   // can it see the channels it posts in, and is the role to ping in that server?
   const look = async (id?: string, ping = c.ping) => { if (!id) return null; try { const ch = await discord(`/channels/${id}`); return { name: ch.name, role: (await discord(`/guilds/${ch.guild_id}/roles`)).some((x: { id: string }) => x.id === ping) }; } catch (x) { return String(x).slice(0, 160); } };
@@ -115,6 +115,11 @@ async function command(req: Request, body: string) {
     const fresh = i.data.name === "suggestions", r = await rpc("bot_ideas", { p_status: fresh ? "new" : "accepted" }); let text = "", shown = 0;
     for (const d of r.list) { const t = `**${d.id}.** ${plain(d.text.length > 150 ? d.text.slice(0, 150) + "…" : d.text).replace(/\n+/g, " ")}\n${safe(d.name ?? "Guest")}${d.vote ? ` · Baby uklas: ${d.vote}` : ""}${d.link ? ` · [Open](https://discord.com/channels/${d.link})` : ""}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: fresh ? "Not reviewed yet" : "Accepted, not implemented yet", color: IDEA[fresh ? "new" : "accepted"][1], description: text.trim() || (fresh ? "Nothing to review." : "Nothing left to implement."), footer: r.total > shown ? { text: `Showing the oldest ${shown} of ${r.total}` } : undefined }] });
+  }
+  if (i.data?.name === "users") {
+    const all: { n: string; p: number | null }[] = await rpc("bot_users"); let text = "", shown = 0;
+    for (const u of all) { const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p ?? 0} points\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
+    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Players (${all.length})`, color: 0xc8125f, description: text.trim() || "Nobody has an account yet.", footer: all.length > shown ? { text: `Showing the top ${shown}` } : undefined }] });
   }
   if (i.data?.name === "rooms") {
     const all = await rpc("bot_lobbies"); let text = "", left = 0;
