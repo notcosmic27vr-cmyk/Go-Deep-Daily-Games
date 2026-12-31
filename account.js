@@ -8,7 +8,7 @@ const keep=()=>{try{A?localStorage.setItem(KEY,JSON.stringify(A)):localStorage.r
 const label=()=>{$('acct-btn').textContent=A?(A.name||'Account'):'Sign in';$('acct-btn').hidden=!GID;dispatchEvent(new Event('acct'))};
 const EMPTY=()=>({day:-1,g:{},st:{}});
 async function sync(){if(!A)return;if(busy){again=true;return}busy=true;const tok=A.token;try{const r=await rpc('acct_load',{p_token:tok});if(A?.token!==tok)return;if(r.name!==A.name){A.name=r.name;keep();label()}
-  const m=merge(APP.data,r.data&&APP.tidy(r.data));if(JSON.stringify(m)!==JSON.stringify(APP.data)){mute=true;APP.setData(m);mute=false}if(JSON.stringify(m)!==JSON.stringify(r.data))await rpc('acct_save',{p_token:tok,p_data:m});msg='';if(A.name){await APP.load();await APP.sendScores();await APP.load();await APP.useInvite()}else APP.friends()}
+  const m=merge(APP.data,r.data&&APP.tidy(r.data));if(JSON.stringify(m)!==JSON.stringify(APP.data)){mute=true;APP.setData(m);mute=false}if(JSON.stringify(m)!==JSON.stringify(r.data))await rpc('acct_save',{p_token:tok,p_data:m});msg='';if(A.name){APP.claimGuest(tok);await APP.load();await APP.sendScores();await APP.load();await APP.useInvite()}else APP.friends()}
  catch(e){mute=false;if(e.no&&/signed out/i.test(e.message)&&A?.token===tok){A=null;keep();label();APP.clear();APP.friends();msg='You were signed out on this device. Sign in again to keep saving.';if(on)view()}else msg='Could not save just now. It will try again.'}
  finally{busy=false;if(again){again=false;touch()}}}
 function touch(){if(!A||mute)return;clearTimeout(t);t=setTimeout(sync,900)}

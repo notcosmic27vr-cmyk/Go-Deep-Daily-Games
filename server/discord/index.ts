@@ -30,7 +30,7 @@ async function setup() {
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Today’s leaderboard", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, required: true, autocomplete: true, max_length: 16 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
   // can it see the channels it posts in, and is the role to ping in that server?
   const look = async (id?: string, ping = c.ping) => { if (!id) return null; try { const ch = await discord(`/channels/${id}`); return { name: ch.name, role: (await discord(`/guilds/${ch.guild_id}/roles`)).some((x: { id: string }) => x.id === ping) }; } catch (x) { return String(x).slice(0, 160); } };
@@ -50,6 +50,7 @@ function line(e: any) {
   if (e.kind === "join") return `👋 **${safe(i.name)}** joined **${safe(i.host)}**’s Boomshroom lobby (${Number(i.count)} of 10)`;
   // deno-lint-ignore no-explicit-any
   if (e.kind === "party") return `💥 Boomshroom game over. ${(i.players ?? []).map((p: any) => `${p.won ? "👑 " : ""}**${safe(p.name)}** ${p.points}`).join(", ")}`;
+  if (i.signin) return `🔑 **Guest ${Number(i.n)}** has signed in as **${safe(i.name)}**`;
   if (i.practice) return `🏋️ **${safe(i.name)}** practiced ${GAMES[i.game][0]}: ${!i.won ? "missed" : i.game === "rush" ? `made ${11 - i.guesses}` : `${i.guesses}/${GAMES[i.game][1]}`}`;
   return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
@@ -122,11 +123,17 @@ async function command(req: Request, body: string) {
     for (const u of all) { const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p ?? 0} points\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: `Players (${all.length})`, color: 0xc8125f, description: text.trim() || "Nobody has an account yet.", footer: all.length > shown ? { text: `Showing the top ${shown}` } : undefined }] });
   }
-  if (i.data?.name === "daily") {
-    const r: { day: number; list: { n: string; p: number; g: number; done: string[] }[] } = await rpc("bot_daily"); let text = "", shown = 0;
-    for (const u of r.list) { const left = Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]);
-      const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅"}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
-    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Today’s leaderboard (day ${r.day})`, color: 0xc8125f, description: text.trim() || "Nobody has finished a game today.", footer: r.list.length > shown ? { text: `Showing the top ${shown} of ${r.list.length}` } : undefined }] });
+  if (i.data?.name === "daily" || i.data?.name === "weekly") {
+    const week = i.data.name === "weekly", r: { day: number; today: number; from: number; to: number; list: { n: string; p: number; g: number; done: string[] }[] } = week ? await rpc("bot_week") : await rpc("bot_daily", { p_day: opt("day") ?? null });
+    const open = !week && (r.day === r.today || r.day > 3); // days before 4 did not have every game
+    let text = "", shown = 0;
+    for (const u of r.list) {
+      const left = open ? Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]) : [];
+      const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${open ? (left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅") + "\n\n" : ""}`;
+      if (text.length + t.length > 3900) break; text += t; shown++;
+    }
+    const title = week ? `Weekly leaderboard (days ${r.from} to ${r.to})` : r.day === r.today ? `Today’s leaderboard (day ${r.day})` : `Leaderboard for day ${r.day}`;
+    return say({ flags: hush ? 64 : 0, embeds: [{ title, color: 0xc8125f, description: text.trim() || "Nobody has finished a game.", footer: r.list.length > shown ? { text: `Showing the top ${shown} of ${r.list.length}` } : undefined }] });
   }
   if (i.data?.name === "rooms") {
     const all = await rpc("bot_lobbies"); let text = "", left = 0;

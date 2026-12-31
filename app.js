@@ -113,6 +113,10 @@ const state=g=>{const l=guesses(g);if(g==='rush')return l.includes('*')?(made1(l
 // a random number kept on this device, so the owner can tell that the same guest played again
 const guestKey=()=>{try{let k=localStorage.getItem('gd-guest');if(!k){k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('gd-guest',k)}return k}catch(e){return null}};
 
+// once someone who played as a guest signs in, the owner is told which guest they were
+let claimed='';
+function claimGuest(token){let k=null;try{k=localStorage.getItem('gd-guest')}catch(e){}if(!k||claimed===token||!ON)return;claimed=token;rpc('guest_signed_in',{p_token:token,p_guest:k}).catch(()=>{claimed=''})}
+
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(HARD&&s&&g!=='make')count(g,ans(g).id||ans(g).n,s==='won');
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
@@ -323,6 +327,6 @@ async function fresh(){if(!newer)try{const v=(await(await fetch('version.json?t=
  if(!newer||!calm())return;try{if(Date.now()-(+sessionStorage.getItem('gd-fresh')||0)<6e4)return;sessionStorage.setItem('gd-fresh',Date.now())}catch(e){return}location.reload()}
 setTimeout(fresh,1500);setInterval(()=>{if(!document.hidden)fresh()},12e4);addEventListener('focus',fresh);addEventListener('pageshow',e=>{if(e.persisted)fresh()});
 {const w=$('news');let seen='';try{seen=localStorage.getItem('gd-news')||''}catch(e){}w.classList.toggle('unread',seen!==w.dataset.n)}
-window.APP={$,esc,tidy,merge,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;tries={};days={};seeD=null;asks={in:[],out:[]};note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
+window.APP={claimGuest,$,esc,tidy,merge,rpc,showScreen,hashTo,home,SITE,friends,load,sendScores,useInvite,leaveGame(){if(audio)audio.pause();cur=null;prac=null},name:()=>me()?.name||'',get data(){return S},clear(){board=null;tries={};days={};seeD=null;asks={in:[],out:[]};note=''},setData(x){S=x;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}draft=null;sync();if(cur)draw();else if(!$('home').hidden)draw()}};
 addEventListener('DOMContentLoaded',hash);
 }
