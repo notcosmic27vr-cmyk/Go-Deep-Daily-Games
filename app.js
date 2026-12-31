@@ -97,7 +97,7 @@ addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;let n;try{n=ti
 let day,ANS,cur=null,prac=null,replay={},shown=null,paint=null,draft=null,audio=null;
 function sync(){const d=dayNo();if(d!==day){day=d;ANS=answers(d);draft=null}if(S.day!==d){S.day=d;S.g={};save()}}
 const ans=g=>prac&&prac.g===g?prac.a:ANS[g];
-const COLOR={make:['#8a5a12','#fff','#4d3208'],riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70']},TOP=[...(HARD?['make','links','order']:[]),'riddle','crafting','outline','sound'];
+const COLOR={make:['#8a5a12','#fff','#4d3208'],riddle:['#f0c98d','#2a1703','#a97c3f'],crafting:['#a63d1e','#fff','#5e1d0b'],outline:['#1b664d','#fff','#0c3a2b'],sound:['#4b3bb4','#fff','#281d70'],item:['#c8125f','#fff','#740a37'],recipe:['#d98a1f','#231300','#855310'],picture:['#2673c2','#fff','#154373'],zoom:['#d4604f','#fff','#80342a'],number:['#86a83a','#16200a','#506522'],scratch:['#2aa6a0','#062321','#18625e'],rush:['#e8c33c','#2b2100','#8c741f'],links:['#7a3f9d','#fff','#46215c'],order:['#3f6f52','#fff','#23402f']},TOP=[...(HARD?['make','links','order']:[]),'riddle','crafting','outline','sound'];
 const guesses=g=>prac&&prac.g===g?prac.list:(S.g[g]||=[]);
 const right=(g,x)=>g==='make'?line(x,ans(g)).every((c,i)=>c===(x[i]||'')):g==='recipe'?x.every((c,i)=>c===ans(g).g[i]):g==='number'||g==='scratch'?hit(ans(g),x):x===ans(g).n;
 // damage has fractions, so within 1 counts
