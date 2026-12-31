@@ -125,8 +125,9 @@ async function command(req: Request, body: string) {
     if (!c.helpers?.includes(user)) return say({ content: "Only uklas can press that one." });
     const d = await rpc("bot_idea", { p_id: Number(vote[2]), p_vote: vote[1] }); return d ? json({ type: 7, data: ideaCard(d) }) : say({ content: "That suggestion was deleted." });
   }
-  // the day buttons: the owner and helpers both get these
+  // the day buttons only work for whoever ran the command
   const step = i.type === 3 && may ? String(i.data?.custom_id).match(/^day:(?:back|next):(\d{1,5})$/) : null;
+  if (step && user !== (i.message?.interaction_metadata?.user?.id ?? i.message?.interaction?.user?.id)) return say({ content: "Only the person who ran this command can press that. Run /daily to get your own." });
   if (step) return json({ type: 7, data: { ...await board(false, Number(step[1])), allowed_mentions: { parse: [] } } });
   if (!may || (i.type === 3 && !mine)) return say({ content: "Only the owner of Go Deep Daily can use this." });
   if (i.type === 3) {
