@@ -181,3 +181,5 @@ body[data-view=home] #menubg{display:block}
 #home .list .tile:first-child{border-top:1px solid #ffffff14}
 #home .list .tile:hover{background:#1a363f;border-color:#ffffff2e}
 @media(max-width:640px){.partybtn{gap:16px;padding:16px}.partybtn b{font-size:27px}.partybtn small{font-size:14px}}
+/* the big card keeps its own shape and follows you down the list */
+@media(min-width:821px){#tiles>.next{align-self:start;position:sticky;top:20px}}
