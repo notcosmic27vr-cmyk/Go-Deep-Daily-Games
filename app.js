@@ -68,7 +68,7 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
 function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();if(g==='rush')return rushList(1+Math.floor(Math.random()*1e9));let L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n&&normal(x));const last=prac?.a.n;
  // in hard mode the ones you have solved stay away until you have solved them all
- if(HARD&&g!=='make'){const w=tally(g).w,l=L.filter(x=>!w.includes(x.id||x.n));if(l.length)L=l;if(L.length===1)return L[0]}if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.id||x.n)&&x.n!==last);
+ if(HARD&&g!=='make'){const w=tally(g).w,l=L.filter(x=>!w.includes(x.id||x.n));if(l.length)L=l;if(L.length===1)return L[0]}if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){reset('make');l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.id||x.n)&&x.n!==last);
  if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.id||a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
 
 // recipes you have made, so every one comes up until you have done them all
@@ -77,10 +77,14 @@ const madeIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-made'));return
 const failedIt=()=>{try{const l=JSON.parse(localStorage.getItem('gd-failed'));return Array.isArray(l)?l.filter(n=>RECIPES.some(r=>r.n===n)):[]}catch(e){return []}},keepFailed=l=>{try{localStorage.setItem('gd-failed',JSON.stringify(l))}catch(e){}};
 // hard mode counters. Named answers are counted once each. Connections and Order are new every time, so every game counts
 const counts=()=>{try{const c=JSON.parse(localStorage.getItem('gd-count'));return c&&typeof c==='object'?c:{}}catch(e){return {}}},endless=g=>g==='links'||g==='order'||g==='rush',
-tally=g=>{const t=counts()[g];return endless(g)?{w:num(t?.w),f:num(t?.f)}:{w:Array.isArray(t?.w)?t.w:[],f:Array.isArray(t?.f)?t.f:[]}};
-function count(g,n,won){const c=counts(),t=tally(g);if(endless(g))t[won?'w':'f']++;else{t.f=t.f.filter(x=>x!==n);if(!t.w.includes(n)){if(won)t.w.push(n);else t.f.push(n)}}c[g]=t;try{localStorage.setItem('gd-count',JSON.stringify(c))}catch(e){}}
-function counter(g){if(!HARD||g==='make')return '';const t=tally(g);if(g==='rush')return `<p class="hint">Best: ${rushBest()} recipes</p>`;if(endless(g))return `<p class="hint">Solved: ${t.w} · Failed: ${t.f}</p>`;
- const all=new Set(LIST[g].map(x=>x.id||x.n)),of=l=>l.filter(n=>all.has(n)).length;return `<p class="hint">Solved: ${of(t.w)} of ${all.size} · Failed: ${of(t.f)}</p>`}
+tally=g=>{const t=counts()[g];if(endless(g))return {w:num(t?.w),f:num(t?.f)};const f=Array.isArray(t?.f)?t.f:[];return {w:Array.isArray(t?.w)?t.w:[],f,x:Number.isSafeInteger(t?.x)?t.x:g==='make'?failedIt().length:f.length}};
+function count(g,n,won){const c=counts(),t=tally(g);if(endless(g))t[won?'w':'f']++;else{if(!won)t.x++;t.f=t.f.filter(x=>x!==n);if(!t.w.includes(n)){if(won)t.w.push(n);else t.f.push(n)}}c[g]=t;try{localStorage.setItem('gd-count',JSON.stringify(c))}catch(e){}}
+const RESET=g=>` <button type="button" class="reset" data-reset="${g}">Reset</button>`;
+// whether solving n finishes every one of them, which happens once until a reset
+function finishes(g,n){if(g==='make')return !madeIt().includes(n)&&madeIt().length+1===RECIPES.length;if(endless(g))return false;const all=new Set(LIST[g].map(x=>x.id||x.n)),w=tally(g).w;return all.has(n)&&!w.includes(n)&&w.filter(x=>all.has(x)).length+1===all.size}
+function reset(g){const c=counts();delete c[g];try{localStorage.setItem('gd-count',JSON.stringify(c))}catch(e){}if(g==='make'){keep([]);keepFailed([])}}
+function counter(g){if(!HARD||g==='make')return '';const t=tally(g);if(g==='rush')return `<p class="hint">Best: ${rushBest()} recipes</p>`;if(endless(g))return `<p class="hint">Solved: ${t.w} · Failed: ${t.f}${RESET(g)}</p>`;
+ const all=new Set(LIST[g].map(x=>x.id||x.n)),of=l=>l.filter(n=>all.has(n)).length;return `<p class="hint">Solved: ${of(t.w)} of ${all.size} · Failed: ${of(t.f)}${RESET(g)}</p>`}
 // the table is 5 by 4. A recipe can be placed anywhere on it, so it is slid to where most squares line up
 const TW=5,TH=4,line=(x,a)=>{const h=a.g.length/a.w;let best;for(let dy=0;dy<=TH-h;dy++)for(let dx=0;dx<=TW-a.w;dx++){const t=Array(TW*TH).fill('');a.g.forEach((c,i)=>t[(dy+Math.floor(i/a.w))*TW+dx+i%a.w]=c);const n=t.filter((c,i)=>c&&x[i]===c).length;if(!best||n>best.n)best={t,n}}return best.t};
 const worth=(g,n,won)=>won?Math.round(100*(GAMES[g].max-n+1)/GAMES[g].max):0;
@@ -118,18 +122,20 @@ let claimed='';
 function claimGuest(token){let k=null;try{k=localStorage.getItem('gd-guest')}catch(e){}if(!k||claimed===token||!ON)return;claimed=token;rpc('guest_signed_in',{p_token:token,p_guest:k}).catch(()=>{claimed=''})}
 
 // a finished practice game, for the owner's channel: the result, the answer and in hard mode how far through they are
-function practiced(g,won){const a=ans(g);let A=me();if(HARD)try{A=JSON.parse(localStorage.getItem('gd-account'))}catch(e){} // the hard page has no sign-in of its own
- let done=null,total=null;if(HARD){if(g==='make'){done=madeIt().length;total=RECIPES.length}else if(g==='links'||g==='order')done=tally(g).w;else if(g!=='rush'){const all=new Set(LIST[g].map(x=>x.id||x.n)),w=tally(g).w;done=w.filter(n=>all.has(n)).length;total=all.size}}
+function practiced(g,won,complete){const a=ans(g);let A=me();if(HARD)try{A=JSON.parse(localStorage.getItem('gd-account'))}catch(e){} // the hard page has no sign-in of its own
+ let done=null,total=null,failed=null;if(HARD){if(g==='make'){done=madeIt().length;total=RECIPES.length;failed=failedIt().length}else if(g==='links'||g==='order'){done=tally(g).w;failed=tally(g).f}else if(g!=='rush'){const all=new Set(LIST[g].map(x=>x.id||x.n)),w=tally(g).w;done=w.filter(n=>all.has(n)).length;total=all.size;failed=tally(g).f.filter(n=>all.has(n)).length}}
  const answer=g==='rush'?null:g==='number'?`${a.id}: ${a.v}`:g==='scratch'?`${a.v} ${a.m} for ${a.n}`:g==='links'?a.sets.map(x=>x.name).join(', '):g==='order'?a.right.map(x=>x.n).join(', '):a.n;
- rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:won,p_token:A?.token||null,p_guest:A?.name?null:guestKey(),p_hard:HARD,p_answer:answer&&answer.replace(/[’]/g,"'").replace(/[^A-Za-z0-9 ()':,.+-]/g,' ').slice(0,200),p_done:done,p_total:total}).catch(()=>{})}
+ rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:won,p_token:A?.token||null,p_guest:A?.name?null:guestKey(),p_hard:HARD,p_answer:answer&&answer.replace(/[’]/g,"'").replace(/[^A-Za-z0-9 ()':,.+-]/g,' ').slice(0,200),p_done:done,p_total:total,p_failed:failed,p_fails:complete?tally(g).x:null}).catch(()=>{})}
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
+ const done=HARD&&s==='won'&&finishes(g,ans(g).id||ans(g).n);
  if(HARD&&s&&g!=='make')count(g,ans(g).id||ans(g).n,s==='won');
+ if(g==='make'&&s==='lost'){const c=counts();c.make={x:tally('make').x+1};try{localStorage.setItem('gd-count',JSON.stringify(c))}catch(e){}}
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()
   // signed out players are only reported as a guest, with no name
   if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_guest:guestKey()}).catch(()=>{})}
- else if(s&&ON)practiced(g,s==='won');
+ else if(s&&ON)practiced(g,s==='won',done);
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
 
@@ -184,7 +190,7 @@ links(a,l,s){if(!draft||draft.k!==a)draft={k:a,c:[],order:[...a.order]};const go
  +`<p class="msg" role="status">${last&&!groupOf(a,last)?(a.sets.some(x=>last.filter(n=>x.items.includes(n)).length===3)?'One away. ':'Not a group. '):''}Mistakes left: ${4-miss}</p><div class="row"><button class="btn go" id="group" ${draft.c.length===4?'':'disabled'}>Submit</button><button class="btn" id="mix">Shuffle</button><button class="btn" id="none">Clear</button></div>`)},
 make(a,l,s){const five=`style="grid-template-columns:repeat(${TW},max-content)"`,p=Object.keys(MATS).sort((x,y)=>MATS[x][0].localeCompare(MATS[y][0]));if(!draft||draft.k!=='make '+a.k)draft={k:'make '+a.k,c:Array(TW*TH).fill('')};if(!p.includes(paint)&&paint!=='')paint=p[0];
  const table=x=>{const t=line(x,a),used=a.g.filter(Boolean);const pool={};t.forEach((c,i)=>{if(c&&x[i]!==c)pool[c]=(pool[c]||0)+1});return x.map((c,i)=>!c?sq(''):c===t[i]?sq(c,'y'):pool[c]>0?(pool[c]--,sq(c,'w')):sq(c,'n'))};
- return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length} · Failed: ${failedIt().length}</p></div></div>`
+ return `<div class="want">${img(a.i)}<div><b>${esc(a.n)}</b><p>Recipes made: ${madeIt().length} of ${RECIPES.length} · Failed: ${failedIt().length}${RESET('make')}</p></div></div>`
  +(s?`<p class="hint">The recipe:</p><div class="grid big" style="grid-template-columns:repeat(${a.w},max-content)">${a.g.map(c=>sq(c)).join('')}</div>`+end(cur,a,l,s):`<div class="craft"><div class="grid big" ${five}>${draft.c.map((c,i)=>sq(c,'',i)).join('')}</div><div><div class="pal small">${p.map(c=>`<button type="button" data-p="${c}" aria-pressed="${paint===c}">${img(MATS[c][1],'ic')}<span>${esc(MATS[c][0])}</span></button>`).join('')}<button type="button" data-p="" aria-pressed="${paint===''}"><span>Erase</span></button></div><div class="row"><button class="btn go" id="check" ${draft.c.some(Boolean)?'':'disabled'}>Check recipe</button><button class="btn" id="clear">Clear</button></div></div></div><p class="msg">${GAMES.make.max-l.length} of ${GAMES.make.max} guesses left</p>`)
  +`<div class="old">${l.map(x=>`<div class="grid mini" ${five}>${table(x).join('')}</div>`).join('')}</div>${l.length?key('Right square','In the recipe, wrong square','Not in the recipe there'):''}`},
 riddle(a,l,s){const n=s?5:l.length+1;return `<ol class="clues">${a.c.map((c,i)=>`<li class="${i<n?'':'off'}">${i<n?esc(c):'Hidden clue'}</li>`).join('')}</ol>`+(s?end(cur,a,l,s):ask(0,'What am I?'))+wrong(a,l)},
@@ -259,6 +265,7 @@ $('home-btn').onclick=()=>home();$('tiles').onclick=e=>{const b=e.target.closest
 $('past').onclick=e=>{const b=e.target.closest('[data-d]');if(b){shown=+b.dataset.d;tiles();$('tiles').scrollIntoView({block:'center'})}};
 $('goparty').onclick=()=>{homeY=scrollY;PARTY.open()};
 $('game').onclick=e=>{if(!cur)return;const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.reset){if(confirm('Reset your '+GAMES[D.reset].n+' count back to zero?')){reset(D.reset);draw()}return}
  if(D.g)open(D.g);else if(D.n&&cur==='order'){draft.c=draft.c.includes(D.n)?draft.c.filter(x=>x!==D.n):[...draft.c,D.n];draw();document.querySelector(`[data-n="${D.n}"]`)?.focus({preventScroll:true})}
  else if(b.id==='start'){const l=guesses('rush');run={l,end:Date.now()+SECS*1000};l.push('+');draft=null;if(!prac)save();draw()}
  else if(b.id==='skip'){const a=ans('rush');a.seq.push(a.seq.splice(made1(guesses('rush'))%a.seq.length,1)[0]);draft.c.fill('');draw()}

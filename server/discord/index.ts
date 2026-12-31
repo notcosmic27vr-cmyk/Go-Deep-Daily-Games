@@ -60,8 +60,9 @@ function line(e: any) {
   if (i.practice) {
     const [name, max] = (i.hard && HARD_GAMES[i.game]) || GAMES[i.game];
     const how = !i.won ? "missed" : i.game === "rush" ? `made ${11 - i.guesses}` : i.game === "links" ? "solved" : `${i.guesses}/${max}`;
-    const far = i.done == null ? "" : i.total ? ` · ${i.done} of ${i.total} done` : ` · ${i.done} solved`;
-    return `🏋️ **${safe(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${plain(String(i.answer).slice(0, 200))}` : ""}`;
+    const far = i.done == null ? "" : (i.total ? ` · ${i.done} of ${i.total} done` : ` · ${i.done} solved`) + (i.failed == null ? "" : ` · ${i.failed} failed`);
+    const all = i.fails == null ? "" : `\n🎉 **${safe(i.name)}** completed ${name}${i.hard ? " (hard)" : ""}: all ${i.total}, with ${i.fails} ${i.fails === 1 ? "fail" : "fails"}`;
+    return `🏋️ **${safe(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${plain(String(i.answer).slice(0, 200))}` : ""}${all}`;
   }
   return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
