@@ -134,7 +134,7 @@ function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()
   // signed out players are only reported as a guest, with no name
-  if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_guest:guestKey()}).catch(()=>{})}
+  if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_guest:guestKey(),p_list:guesses(g)}).catch(()=>{})}
  else if(s&&ON)practiced(g,s==='won',done);
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}

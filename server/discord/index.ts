@@ -23,6 +23,19 @@ const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf")
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
 const notDone = (today: { game: string }[]) => Object.keys(GAMES).filter((k) => !today.some((x) => x.game === k)).map((k) => GAMES[k][0]).join(", ") || "All done ✅";
+// one game's guesses as a line of text. The list comes from a player's browser, so every part of it is cleaned
+const tried = (g: string, list: unknown) => {
+  if (!Array.isArray(list)) return "not saved";
+  const word = (x: unknown) => safe(String(x).replace(/^resource_/, "").replace(/_/g, " "));
+  if (g === "rush") return list.filter((x) => x !== "+" && x !== "*").map(word).join(", ") || "nothing made";
+  if (g === "recipe") return list.map((grid) => { const n: Record<string, number> = {}; for (const c of Array.isArray(grid) ? grid : []) if (c) n[word(c)] = (n[word(c)] ?? 0) + 1; return Object.entries(n).map(([k, v]) => `${v}× ${k}`).join(", ") || "empty"; }).join(" → ");
+  return list.map(word).join(" → ");
+};
+const detail = (d: { name: string; day: number; rows: { game: string; guesses: number; won: boolean; list: unknown }[] }) => {
+  let text = d.rows.filter((x) => GAMES[x.game]).map((x) => { const t = tried(x.game, x.list); return `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})\n||${t.length > 600 ? t.slice(0, 600).replace(/\\+$/, "") + "…" : t}||`; }).join("\n") || "Nothing finished that day";
+  if (text.length > 3600) text = text.slice(0, text.lastIndexOf("\n", 3600)) + "\n…";
+  return { embeds: [{ title: `${safe(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }] };
+};
 
 async function setup() {
   if (!TOKEN()) return json({ ok: false, say: "DISCORD_TOKEN is not set yet." });
@@ -37,7 +50,7 @@ async function setup() {
   const want = `${(own || "⛏️ Daily Go Deep puzzles\n🏆 Leaderboards and streaks\n🍄 Boomshroom Party").slice(0, 280)}\n\n**▶ Play today’s puzzles**\n${SITE}`;
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
-  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, autocomplete: true, max_length: 16 }, { name: "guest", description: "A guest number, instead of a username", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
+  const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, autocomplete: true, max_length: 16 }, { name: "guest", description: "A guest number, instead of a username", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }, { name: "detailed", description: "Show what they guessed, hidden behind spoilers. Only you see it", type: 5 }, { name: "day", description: "With detailed: which day (today if left out)", type: 4, min_value: 1 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
   // can it see the channels it posts in, and is the role to ping in that server?
   const look = async (id?: string, ping = c.ping) => { if (!id) return null; try { const ch = await discord(`/channels/${id}`); return { name: ch.name, role: (await discord(`/guilds/${ch.guild_id}/roles`)).some((x: { id: string }) => x.id === ping) }; } catch (x) { return String(x).slice(0, 160); } };
@@ -167,6 +180,11 @@ async function command(req: Request, body: string) {
     return say({ flags: hush ? 64 : 0, embeds: [{ title: "Boomshroom rooms", color: 0xc8125f, description: text.trim() + (left ? `\n\nAnd ${left} more` : "") || "Nobody is in a room right now." }] });
   }
   const no = opt("guest");
+  if (opt("detailed") === true) { // always only for the person asking
+    if (no == null && !text) return say({ content: "Give a username or a guest number." });
+    const d = await rpc("bot_detail", { p_name: no == null ? text : null, p_guest: no ?? null, p_day: opt("day") ?? null });
+    return say(d ? detail(d) : { content: no == null ? `Nobody is called ${safe(text)}.` : `There is no Guest ${Number(no)}.` });
+  }
   if (no != null) {
     const g = await rpc("bot_guest", { p_n: no });
     if (!g) return say({ content: `There is no Guest ${Number(no)}.` });
