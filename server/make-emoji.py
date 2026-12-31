@@ -19,3 +19,8 @@ for i, (key, (name, pic)) in enumerate(mats.items()):
         tile(c, pic).save(f'e/{m}{i}.png', optimize=True)
 tile('#5fd0a8').save('e/ey.png'); tile('#212b3d', q=True).save('e/en.png'); tile('#212b3d').save('e/ee.png')
 json.dump(list(mats), open('e/mats.json', 'w'))
+# one for every item and block, named after its picture
+for n in sorted(set(json.loads(re.search(r'= (\{.*\});', open('server/discord/pics.ts').read()).group(1)).values())):
+    p = Image.open(f'i/{n[1:]}.webp').convert('RGBA'); p.thumbnail((96, 96), Image.LANCZOS)
+    im = Image.new('RGBA', (96, 96)); im.alpha_composite(p, ((96 - p.width) // 2, (96 - p.height) // 2))
+    im.save(f'e/{n}.png', optimize=True)

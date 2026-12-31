@@ -1,5 +1,6 @@
 // how someone did one game, drawn the way the site shows it. The list comes from a player's browser, so every part of it is cleaned
 import { DAYS, ITEMS, MATS } from "./days.ts";
+import { PICS } from "./pics.ts";
 type Safe = (s: unknown) => string;
 
 // Rebuild and Make it: squares of the bot's own emoji. Each guess is marked against its own target grid.
@@ -24,6 +25,9 @@ const rebuild = (list: unknown[], day: number, won: boolean, emoji: Record<strin
   const last = all.at(-1); if (won && last) ans = last; // a winning guess is the answer, even if the recipes have changed since days.ts was made
   return squares(all.filter((g) => g.length === ans.length).map((g) => [g, ans]), w, emoji);
 };
+
+// an item or block's own emoji and a space, or nothing if it has none
+export const pic = (n: unknown, emoji: Record<string, string>) => { const e = PICS[String(n)]; return e && emoji[e] ? `<:${e}:${emoji[e]}> ` : ""; };
 
 // Item: a row of squares for each guess, one for each thing the site compares
 const same = (a: string[], b: string[]) => { const n = a.filter((x) => b.includes(x)).length; return n === a.length && a.length === b.length ? "🟩" : n ? "🟨" : "⬛"; };
@@ -59,15 +63,46 @@ export const show = (g: string, list: unknown, day: number, won: boolean, safe: 
 export const practiced = (g: string, how: any, won: boolean, safe: Safe, emoji: Record<string, string> = {}): string | null => {
   const list: unknown[] = Array.isArray(how?.l) ? how.l : [];
   if (!list.length) return null;
-  const word = (x: unknown) => safe(String(x).replace(/^resource_/, "").replace(/_/g, " ")), t = Array.isArray(how.t) ? how.t : [];
+  const plain: Safe = (x) => safe(String(x).replace(/^resource_/, "").replace(/_/g, " ")), t = Array.isArray(how.t) ? how.t : [];
+  const word: Safe = (x) => pic(x, emoji) + plain(x);
   if (g === "recipe" || g === "make") {
     const w = Number(how.w); if (!(w >= 1 && w <= 5)) return null;
     return squares(list.slice(0, 6).map((x, i) => [grid(x), grid(t[i])]), w, emoji, g === "make" ? "ee" : undefined);
   }
-  if (g === "item") { const r = item(list, find(how.a), safe); if (r) return r; }
-  if (g === "number" || g === "scratch") return numbers(list, typeof how.v === "number" ? how.v : undefined, how.k === "dmg", word);
+  if (g === "item") { const r = item(list, find(how.a), word); if (r) return r; }
+  if (g === "number" || g === "scratch") return numbers(list, typeof how.v === "number" ? how.v : undefined, how.k === "dmg", plain);
   const names = (x: unknown) => (Array.isArray(x) ? x.slice(0, 8) : []);
   if (g === "order") return list.slice(0, 3).map((x) => names(x).map((n, i) => `${n === t[i] ? "✅" : "❌"} ${word(n)}`).join("\n")).join("\n\n");
   if (g === "links") return list.slice(0, 12).map((x, i) => `${t[i] === true ? "✅" : "❌"} ${names(x).map(word).join(", ")}`).join("\n");
-  return show(g, list, 0, won, safe);
+  return show(g, list, 0, won, word);
+};
+
+// a finished daily game, in colours only: no names, numbers or pictures, so nothing gives the answer away
+export const colours = (g: string, list: unknown, day: number, won: boolean): string | null => {
+  if (!Array.isArray(list) || !list.length) return null;
+  const SQ: Record<string, string> = { y: "🟩", w: "🟨", n: "⬛" };
+  if (g === "recipe") {
+    if (!DAYS[day - 1]) return null;
+    const [w] = DAYS[day - 1], all = list.filter(Array.isArray).slice(0, 6).map(grid);
+    let ans = [...DAYS[day - 1][1]].map((c) => c === "." ? "" : MATS[parseInt(c, 36)]);
+    const last = all.at(-1); if (won && last) ans = last;
+    return all.filter((x) => x.length === ans.length).map((x) => {
+      const mark = x.map((c, i) => c === ans[i] ? "y" : "n"), pool: Record<string, number> = {};
+      ans.forEach((c, i) => { if (c && mark[i] !== "y") pool[c] = (pool[c] ?? 0) + 1; });
+      x.forEach((c, i) => { if (c && mark[i] === "n" && pool[c] > 0) { pool[c]--; mark[i] = "w"; } });
+      return Array.from({ length: Math.ceil(x.length / w) }, (_, r) => mark.slice(r * w, r * w + w).map((m) => SQ[m]).join("")).join("\n");
+    }).join("\n\n") || null;
+  }
+  if (g === "item") {
+    const a = won ? find(list.at(-1)) : ITEMS[DAYS[day - 1]?.[2]];
+    const rows = item(list, a, () => "");
+    return rows ? rows.split("\n").slice(1).map((r) => r.trim()).join("\n") : null;
+  }
+  if (g === "number" || g === "scratch") {
+    const v = won ? Number(list.at(-1)) : DAYS[day - 1]?.[g === "number" ? 3 : 5], near = g === "number" && DAYS[day - 1]?.[4] === 1;
+    if (v == null) return null;
+    return list.slice(0, 10).map((x) => (near ? Math.abs(Number(x) - v) < 1 : Number(x) === v) ? "✅" : Number(x) < v ? "⬆️ higher" : "⬇️ lower").join("\n");
+  }
+  if (g === "rush") return "✅".repeat(Math.min(10, list.filter((x) => x !== "+" && x !== "*").length)) || "❌";
+  return list.slice(0, 10).map((_, i) => won && i === list.length - 1 ? "✅" : "❌").join("");
 };

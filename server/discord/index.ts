@@ -1,7 +1,8 @@
 // Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
 // Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers, plus the Discord accounts listed in the settings as helpers.
 import { MATS } from "./days.ts";
-import { practiced, show } from "./show.ts";
+import { colours, pic, practiced, show } from "./show.ts";
+import { PICS } from "./pics.ts";
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
 const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5], zoom: ["Zoom", 5], number: ["Guess the Number", 6], scratch: ["From Scratch", 10], rush: ["Craft Rush", 10] };
@@ -44,12 +45,12 @@ const detail = (d: { name: string; day: number; rows: Row[] }, emoji: Record<str
   return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }, ...(drawn ? [{ title: "Rebuild", color: 0xd98a1f, description: `||${drawn}||`, footer: { text: KEY_RECIPE } }] : [])] };
 };
 
-// the box under a finished game in the channel: how they did it, behind a spoiler bar
-async function how(info: { name: string; day: number; game: string }, emoji?: Record<string, string>) {
+// the box under a finished game in the channel: how it went, in colours only, so the answer stays secret
+async function how(info: { name: string; day: number; game: string }) {
   const n = /^Guest (\d+)$/.exec(info.name)?.[1];
   const d = await rpc("bot_detail", { p_name: n ? null : info.name, p_guest: n ? Number(n) : null, p_day: info.day });
-  const x: Row | undefined = d?.rows.find((r: Row) => r.game === info.game), t = x && show(x.game, x.list, d.day, x.won, safe, emoji);
-  return t ? { color: x!.won ? 0x5fd0a8 : 0x99383a, description: `||${t.slice(0, 3900)}||`, ...(x!.game === "recipe" ? { footer: { text: KEY_RECIPE } } : {}) } : null;
+  const x: Row | undefined = d?.rows.find((r: Row) => r.game === info.game), t = x && colours(x.game, x.list, d.day, x.won);
+  return t ? { color: x!.won ? 0x5fd0a8 : 0x99383a, description: t.slice(0, 3900) } : null;
 }
 
 async function setup() {
@@ -66,7 +67,7 @@ async function setup() {
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
   // the squares Rebuild guesses are drawn with belong to the bot itself, so no server needs room for them. Ones it lacks are added
   const emoji: Record<string, string> = Object.fromEntries((await discord(`/applications/${c.app}/emojis`)).items.map((e: { name: string; id: string }) => [e.name, e.id]));
-  for (const n of ["ey", "en", "ee", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`])].filter((n) => !emoji[n])) {
+  for (const n of ["ey", "en", "ee", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`]), ...new Set(Object.values(PICS))].filter((n) => !emoji[n])) {
     try {
       const pic = await fetch(`${SITE}e/${n}.png`); if (!pic.ok) continue;
       emoji[n] = (await discord(`/applications/${c.app}/emojis`, "POST", { name: n, image: "data:image/png;base64," + btoa(String.fromCharCode(...new Uint8Array(await pic.arrayBuffer()))) })).id;
@@ -87,8 +88,10 @@ async function send(c: Conf, content: string, ping?: string, to?: string, embed?
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
   return await discord(`/channels/${to ?? c.dm}/messages`, "POST", { content: (ping ? `<@&${ping}> ` : "") + content.slice(0, 1950), allowed_mentions: ping ? { roles: [ping] } : { parse: [] }, ...(embed ? { embeds: [embed] } : { flags: 4 }) }); // flags 4 stops link previews, and would hide our own box too
 }
+// a practice answer with its picture: one for the item asked about, or one by each name in a list of them
+const answer = (text: string, of: unknown, emoji: Record<string, string>) => of ? pic(of, emoji) + plain(text) : text.split(", ").map((n) => pic(n, emoji) + plain(n)).join(", ");
 // deno-lint-ignore no-explicit-any
-function line(e: any) {
+function line(e: any, emoji: Record<string, string> = {}) {
   const i = e.info;
   if (e.kind === "lobby") return `🍄 **${safe(i.name)}** made a Boomshroom lobby. Code **${safe(i.room)}**: <${SITE}#party-${encodeURIComponent(i.room)}>`;
   if (e.kind === "join") return `👋 **${safe(i.name)}** joined **${safe(i.host)}**’s Boomshroom lobby (${Number(i.count)} of 10)`;
@@ -100,7 +103,7 @@ function line(e: any) {
     const how = !i.won ? "missed" : i.game === "rush" ? `made ${11 - i.guesses}` : i.game === "links" ? "solved" : `${i.guesses}/${max}`;
     const far = i.done == null ? "" : (i.total ? ` · ${i.done} of ${i.total} done` : ` · ${i.done} solved`) + (i.failed == null ? "" : ` · ${i.failed} failed`);
     const all = i.fails == null ? "" : `\n🎉 **${who(i.name)}** completed ${name}${i.hard ? " (hard)" : ""}: all ${i.total}, with ${i.fails} ${i.fails === 1 ? "fail" : "fails"}`;
-    return `🏋️ **${who(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${plain(String(i.answer).slice(0, 200))}` : ""}${all}`;
+    return `🏋️ **${who(i.name)}** practiced ${name}${i.hard ? " (hard)" : ""}: ${how}${far}${i.answer ? `\nAnswer: ${answer(String(i.answer).slice(0, 200), i.how?.a, emoji)}` : ""}${all}`;
   }
   return `${i.won ? "✅" : "❌"} **${who(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
@@ -152,13 +155,13 @@ async function alerts() {
       await done([e.id]);
     }); }
     else if (e.kind === "score" && e.info && !e.info.practice && !e.info.signin) { await attempt(flush); await attempt(async () => {
-      let box = null; try { box = await how(e.info, c.emoji); } catch (x) { console.error(String(x)); } // the result still goes out without it
+      let box = null; try { box = await how(e.info); } catch (x) { console.error(String(x)); } // the result still goes out without it
       await send(c, line(e), undefined, c.scores, box ?? undefined); await done([e.id]);
     }); }
     else if (e.kind === "score" && e.info?.practice && e.info.how) { await attempt(flush); await attempt(async () => {
       let box = null; // no spoiler bar: the message already says the answer
       try { const t = practiced(e.info.game, e.info.how, e.info.won, safe, c.emoji); if (t) box = { color: e.info.won ? 0x5fd0a8 : 0x99383a, description: t.slice(0, 4000) }; } catch (x) { console.error(String(x)); }
-      await send(c, line(e), undefined, c.practice || c.scores, box ?? undefined); await done([e.id]);
+      await send(c, line(e, c.emoji), undefined, c.practice || c.scores, box ?? undefined); await done([e.id]);
     }); }
     else { const t = e.info ? line(e) : "", where = e.kind === "score" ? (e.info?.practice && c.practice) || c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }
