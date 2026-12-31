@@ -34,7 +34,9 @@ const SECS=HARD?45:60,made1=l=>l.filter(x=>x!=='+'&&x!=='*').length;
 if(HARD)GAMES.rush.how=GAMES.rush.how.replace('60',SECS);
 // the number that goes on the score: how many guesses it took. For Craft Rush, more recipes means a lower number
 const scoreN=(g,l)=>g!=='rush'?l.length:made1(l)?GAMES.rush.max+1-Math.min(made1(l),GAMES.rush.max):GAMES.rush.max;
-const rushList=sd=>({n:'Craft Rush',seq:shuf(RECIPES.length,sd).map(i=>RECIPES[i])});
+// tokens are only asked about in hard mode. Days before FRESH keep what they had
+const normal=x=>HARD||!x.n.startsWith('Merit Token');
+const rushList=(sd,all)=>({n:'Craft Rush',seq:shuf(RECIPES.length,sd).map(i=>RECIPES[i]).filter(x=>all||normal(x))});
 if(HARD)LIST.make=RECIPES;
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
 const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late),recipe:RECIPES.filter(x=>!x.late),crafting:RECIPES.filter(x=>!x.late),number:NUMS.filter(x=>!x.late)};
@@ -54,9 +56,9 @@ const clash=(a,b)=>a.includes(b)||b.includes(a);
 const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={},past={},deck={},deals={};let made=[];
 function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline','zoom','number','scratch'].forEach((g,i)=>{const u=used[g]||=[],had=past[g]||=new Set,free=x=>!seen.some(s=>clash(s,x.n));let a;
 if(t<FRESH){const L=g==='outline'?(t<2?OWN_SHAPE:ITEMS):EARLY[g]||LIST[g];let k=t;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(!free(a)||u.includes(a.n));had.add(a.n)}
-else{const L=LIST[g],deal=()=>order(L.length,SEED+i*101+(deals[g]=(deals[g]||0)+1)*104729).map(n=>L[n]);let D=deck[g]||=deal().filter(x=>!had.has(x.n));if(!D.length)D=deck[g]=deal();
+else{const L=LIST[g].filter(normal),deal=()=>order(L.length,SEED+i*101+(deals[g]=(deals[g]||0)+1)*104729).map(n=>L[n]);let D=deck[g]||=deal().filter(x=>!had.has(x.n));if(!D.length)D=deck[g]=deal();
 a=D.find(x=>free(x)&&!u.includes(x.n));if(!a){D.push(...deal().filter(x=>!D.includes(x)));a=D.find(x=>free(x)&&!u.includes(x.n))}D.splice(D.indexOf(a),1)}
-out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});out.rush=rushList(SEED+t*7919+77);made.push(out)}return made[d]}
+out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});out.rush=rushList(SEED+t*7919+77,t<FRESH);made.push(out)}return made[d]}
 // a new day starts at 12am Eastern for everyone, summer time included
 const nyHour=t=>+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);
 const resetAt=n=>{const t=Date.UTC(2026,11,28+n,4);return nyHour(t)===0?t:t+36e5};
@@ -64,7 +66,7 @@ const dayNo=()=>{const now=Date.now();let n=Math.floor((now-resetAt(0))/864e5);i
 
 // practice goes through the whole list before anything comes back, remembered on this device
 let dealt={};try{dealt=JSON.parse(localStorage.getItem(HARD?'gd-prac-hard':'gd-prac'))||{}}catch(e){}
-function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();if(g==='rush')return rushList(1+Math.floor(Math.random()*1e9));let L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n);const last=prac?.a.n;
+function deal(g){if(g==='links')return LINKS();if(g==='order')return ORDERING();if(g==='rush')return rushList(1+Math.floor(Math.random()*1e9));let L=LIST[g].filter(x=>HARD||x.n!==ANS[g].n&&normal(x));const last=prac?.a.n;
  // in hard mode the ones you have solved stay away until you have solved them all
  if(HARD&&g!=='make'){const w=tally(g).w,l=L.filter(x=>!w.includes(x.id||x.n));if(l.length)L=l;if(L.length===1)return L[0]}if(g==='make'){let l=L.filter(x=>!madeIt().includes(x.n));if(!l.length){keep([]);l=L}const o=l.filter(x=>x.n!==last);return (o.length?o:l)[Math.floor(Math.random()*(o.length||l.length))]}let had=Array.isArray(dealt[g])?dealt[g]:[],left=L.filter(x=>!had.includes(x.id||x.n)&&x.n!==last);
  if(!left.length){had=[];left=L.filter(x=>x.n!==last)}const a=left[Math.floor(Math.random()*left.length)];dealt[g]=[...had,a.id||a.n];try{localStorage.setItem(HARD?'gd-prac-hard':'gd-prac',JSON.stringify(dealt))}catch(e){}return a}
