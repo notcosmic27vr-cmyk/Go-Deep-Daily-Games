@@ -174,3 +174,4 @@ body[data-view=home] #menubg{display:block}
 .links span{max-width:100%;overflow-wrap:anywhere;text-align:center}
 .group{margin-top:8px;border-radius:10px;padding:10px;background:var(--teal);text-align:center}.group b{display:block}.group span{font-size:14px}
 .ranked{margin:12px 0 0;padding:8px 12px 8px 34px;border-radius:10px;background:var(--g3)}.ranked li{padding:3px 0}.ranked li.y{color:var(--ok)}.ranked span{float:right;color:var(--g5)}
+#nform .txt{flex:1 1 160px;width:auto}
