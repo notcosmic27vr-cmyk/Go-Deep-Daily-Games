@@ -17,5 +17,5 @@ def tile(colour, pic=None, q=False):
 for i, (key, (name, pic)) in enumerate(mats.items()):
     for m, c in COL.items():
         tile(c, pic).save(f'e/{m}{i}.png', optimize=True)
-tile('#5fd0a8').save('e/ey.png'); tile('#212b3d', q=True).save('e/en.png')
+tile('#5fd0a8').save('e/ey.png'); tile('#212b3d', q=True).save('e/en.png'); tile('#212b3d').save('e/ee.png')
 json.dump(list(mats), open('e/mats.json', 'w'))

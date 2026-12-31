@@ -1,7 +1,7 @@
 // Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
 // Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers, plus the Discord accounts listed in the settings as helpers.
 import { MATS } from "./days.ts";
-import { show } from "./show.ts";
+import { practiced, show } from "./show.ts";
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
 const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5], zoom: ["Zoom", 5], number: ["Guess the Number", 6], scratch: ["From Scratch", 10], rush: ["Craft Rush", 10] };
@@ -66,7 +66,7 @@ async function setup() {
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
   // the squares Rebuild guesses are drawn with belong to the bot itself, so no server needs room for them. Ones it lacks are added
   const emoji: Record<string, string> = Object.fromEntries((await discord(`/applications/${c.app}/emojis`)).items.map((e: { name: string; id: string }) => [e.name, e.id]));
-  for (const n of ["ey", "en", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`])].filter((n) => !emoji[n])) {
+  for (const n of ["ey", "en", "ee", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`])].filter((n) => !emoji[n])) {
     try {
       const pic = await fetch(`${SITE}e/${n}.png`); if (!pic.ok) continue;
       emoji[n] = (await discord(`/applications/${c.app}/emojis`, "POST", { name: n, image: "data:image/png;base64," + btoa(String.fromCharCode(...new Uint8Array(await pic.arrayBuffer()))) })).id;
@@ -154,6 +154,11 @@ async function alerts() {
     else if (e.kind === "score" && e.info && !e.info.practice && !e.info.signin) { await attempt(flush); await attempt(async () => {
       let box = null; try { box = await how(e.info, c.emoji); } catch (x) { console.error(String(x)); } // the result still goes out without it
       await send(c, line(e), undefined, c.scores, box ?? undefined); await done([e.id]);
+    }); }
+    else if (e.kind === "score" && e.info?.practice && e.info.how) { await attempt(flush); await attempt(async () => {
+      let box = null; // no spoiler bar: the message already says the answer
+      try { const t = practiced(e.info.game, e.info.how, e.info.won, safe, c.emoji); if (t) box = { color: e.info.won ? 0x5fd0a8 : 0x99383a, description: t.slice(0, 4000) }; } catch (x) { console.error(String(x)); }
+      await send(c, line(e), undefined, c.practice || c.scores, box ?? undefined); await done([e.id]);
     }); }
     else { const t = e.info ? line(e) : "", where = e.kind === "score" ? (e.info?.practice && c.practice) || c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }

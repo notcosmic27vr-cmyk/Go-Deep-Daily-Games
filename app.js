@@ -125,7 +125,9 @@ function claimGuest(token){let k=null;try{k=localStorage.getItem('gd-guest')}cat
 function practiced(g,won,complete){const a=ans(g);let A=me();if(HARD)try{A=JSON.parse(localStorage.getItem('gd-account'))}catch(e){} // the hard page has no sign-in of its own
  let done=null,total=null,failed=null;if(HARD){if(g==='make'){done=madeIt().length;total=RECIPES.length;failed=failedIt().length}else if(g==='links'||g==='order'){done=tally(g).w;failed=tally(g).f}else if(g!=='rush'){const all=new Set(LIST[g].map(x=>x.id||x.n)),w=tally(g).w;done=w.filter(n=>all.has(n)).length;total=all.size;failed=tally(g).f.filter(n=>all.has(n)).length}}
  const answer=g==='rush'?null:g==='number'?`${a.id}: ${a.v}`:g==='scratch'?`${a.v} ${a.m} for ${a.n}`:g==='links'?a.sets.map(x=>x.name).join(', '):g==='order'?a.right.map(x=>x.n).join(', '):a.n;
- rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:won,p_token:A?.token||null,p_guest:A?.name?null:guestKey(),p_hard:HARD,p_answer:answer&&answer.replace(/[’]/g,"'").replace(/[^A-Za-z0-9 ()':,.+-]/g,' ').slice(0,200),p_done:done,p_total:total,p_failed:failed,p_fails:complete?tally(g).x:null}).catch(()=>{})}
+ // the guesses, and what each is marked against, for the picture under the message
+ const L=guesses(g),how={l:L,a:a.n,v:a.v,k:a.k,w:g==='make'?TW:a.w,t:g==='recipe'?L.map(()=>a.g):g==='make'?L.map(x=>line(x,a)):g==='order'?a.right.map(x=>x.n):g==='links'?L.map(x=>!!groupOf(a,x)):undefined};
+ rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:won,p_token:A?.token||null,p_guest:A?.name?null:guestKey(),p_hard:HARD,p_answer:answer&&answer.replace(/[’]/g,"'").replace(/[^A-Za-z0-9 ()':,.+-]/g,' ').slice(0,200),p_done:done,p_total:total,p_failed:failed,p_fails:complete?tally(g).x:null,p_how:how}).catch(()=>{})}
 
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  const done=HARD&&s==='won'&&finishes(g,ans(g).id||ans(g).n);
