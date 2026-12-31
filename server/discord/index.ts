@@ -22,6 +22,7 @@ type Conf = { app: string; key: string; owner: string; dm?: string; at?: number;
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
+const notDone = (today: { game: string }[]) => Object.keys(GAMES).filter((k) => !today.some((x) => x.game === k)).map((k) => GAMES[k][0]).join(", ") || "All done ✅";
 
 async function setup() {
   if (!TOKEN()) return json({ ok: false, say: "DISCORD_TOKEN is not set yet." });
@@ -171,7 +172,7 @@ async function command(req: Request, body: string) {
     if (!g) return say({ content: `There is no Guest ${Number(no)}.` });
     const list = g.today.map((x: any) => `${x.won ? "✅" : "❌"} ${GAMES[x.game][0]}: ${result(x.game, x.guesses, x.won)}`).join("\n") || "Nothing finished today";
     const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value), inline });
-    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Guest ${Number(no)}`, color: 0xc8125f, fields: [f("Points", g.points), f("Solved", `${g.solved} of ${g.played}`), f("Days played", g.days), ...(g.name ? [f("Signed in as", safe(g.name))] : []), f("Today", list, false)], footer: { text: "Daily games only, from Dec 30, for up to 90 days" } }] });
+    return say({ flags: hush ? 64 : 0, embeds: [{ title: `Guest ${Number(no)}`, color: 0xc8125f, fields: [f("Points", g.points), f("Solved", `${g.solved} of ${g.played}`), f("Days played", g.days), ...(g.name ? [f("Signed in as", safe(g.name))] : []), f("Today", list, false), f("Not done yet", notDone(g.today), false)], footer: { text: "Daily games only, from Dec 30, for up to 90 days" } }] });
   }
   if (!text) return say({ content: "Give a username or a guest number." });
   const more = hush && mine; // friends lists and visit times are for the owner only
@@ -181,7 +182,7 @@ async function command(req: Request, body: string) {
   // deno-lint-ignore no-explicit-any
   const today = s.today.map((g: any) => `${g.won ? "✅" : "❌"} ${GAMES[g.game][0]}: ${result(g.game, g.guesses, g.won)}`).join("\n") || "Nothing finished yet";
   const f = (name: string, value: unknown, inline = true) => ({ name, value: String(value).slice(0, 1000), inline });
-  return say({ flags: hush ? 64 : 0, embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), ...(more ? [f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern))] : []), f("Today", today, false), ...(more ? [f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)] : [])], footer: more ? { text: "Times are Eastern" } : undefined }] });
+  return say({ flags: hush ? 64 : 0, embeds: [{ title: safe(a.username), color: 0xc8125f, fields: [f("Points", a.points), f("Solved", `${a.games_solved} of ${a.games_finished}`), f("Best streak", a.best_streak), f("Streak now", a.streak_now), ...(more ? [f("Joined", when(a.joined_eastern)), f("Last seen", when(a.last_seen_eastern))] : []), f("Today", today, false), f("Not done yet", notDone(s.today), false), ...(more ? [f("Friends", a.friends ? a.friends.split(", ").map(safe).join(", ") : "None", false)] : [])], footer: more ? { text: "Times are Eastern" } : undefined }] });
 }
 Deno.serve(async (req) => {
   try {
