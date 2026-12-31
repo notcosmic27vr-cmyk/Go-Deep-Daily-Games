@@ -160,11 +160,11 @@ body[data-view=home] #menubg{display:block}
 .craft .grid img{pointer-events:none;-webkit-user-drag:none}
 
 /* Boomshroom Party is a button, so the background shows around it */
-.partybtn{display:flex;align-items:center;gap:16px;width:100%;max-width:460px;margin:32px auto 0;padding:12px 16px;border:0;border-radius:14px;background:#3a1147;color:#fff;text-align:left;box-shadow:0 5px 0 #220a2b;cursor:pointer}
-.partybtn img{width:34px;height:64px;object-fit:contain}
+.partybtn{display:flex;align-items:center;gap:22px;width:100%;margin:32px auto 0;padding:20px 28px;border:0;border-radius:14px;background:#3a1147;color:#fff;text-align:left;box-shadow:0 5px 0 #220a2b;cursor:pointer}
+.partybtn img{width:46px;height:84px;object-fit:contain}
 .partybtn span{flex:1;min-width:0}
-.partybtn b{display:block;font:400 24px/1.15 var(--disp)}
-.partybtn small{display:block;font-size:14px;opacity:.85}
+.partybtn b{display:block;font:400 34px/1.15 var(--disp)}
+.partybtn small{display:block;font-size:17px;opacity:.85}
 .partybtn i{font-style:normal;margin:0}
 
 .links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
@@ -175,3 +175,9 @@ body[data-view=home] #menubg{display:block}
 .group{margin-top:8px;border-radius:10px;padding:10px;background:var(--teal);text-align:center}.group b{display:block}.group span{font-size:14px}
 .ranked{margin:12px 0 0;padding:8px 12px 8px 34px;border-radius:10px;background:var(--g3)}.ranked li{padding:3px 0}.ranked li.y{color:var(--ok)}.ranked span{float:right;color:var(--g5)}
 #nform .txt{flex:1 1 160px;width:auto}
+/* results list as cards */
+#home .list{gap:8px;align-content:start;grid-auto-rows:auto}
+#home .list .tile{min-height:76px;padding:8px 20px 8px 8px;background:#132a31;border:1px solid #ffffff14;border-radius:14px}
+#home .list .tile:first-child{border-top:1px solid #ffffff14}
+#home .list .tile:hover{background:#1a363f;border-color:#ffffff2e}
+@media(max-width:640px){.partybtn{gap:16px;padding:16px}.partybtn b{font-size:27px}.partybtn small{font-size:14px}}
