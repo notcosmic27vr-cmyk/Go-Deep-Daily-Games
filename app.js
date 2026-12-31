@@ -38,11 +38,13 @@ const rushList=sd=>({n:'Craft Rush',seq:shuf(RECIPES.length,sd).map(i=>RECIPES[i
 if(HARD)LIST.make=RECIPES;
 // lists as they were before day index 3, when sounds, riddle clues and recipes were added
 const FRESH=3,EARLY={sound:SOUNDS.filter(x=>!x.late),riddle:LIST.riddle.filter(x=>!x.late),recipe:RECIPES.filter(x=>!x.late),crafting:RECIPES.filter(x=>!x.late),number:NUMS.filter(x=>!x.late)};
-// Outline took only items with a shape of their own until Dec 30 (day 2). Earlier days keep that list so their answers stay put
+// Outline on the normal site takes only items with a shape of their own; tokens, ingots and other look-alikes are for hard mode.
+// Day 2 (Dec 30) used every item, so it keeps that list and its answer stays put
 const OWN_SHAPE=ITEMS.filter(x=>x.h),
 // items whose outlines can't be told apart
 TWINS=[['Iron Ingot','Lead Ingot','Bronze Ingot'],['Stone','Iron Nugget'],['Supply Crate Key','Bear Crate Key'],['Merit Token Tier 1','Merit Token Tier 2','Merit Token Tier 3','Merit Token Tier 4','Merit Token Tier 5'],['Copper Ore','Lead Ore'],['Iron Single Door','Stone Single Door'],['Iron Double Door','Stone Double Door']],
 twin=(x,y)=>x!==y&&TWINS.some(t=>t.includes(x)&&t.includes(y));
+if(!HARD)LIST.outline=OWN_SHAPE;
 
 // one shuffled run through each list, then a fresh shuffle
 const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -51,7 +53,7 @@ const clash=(a,b)=>a.includes(b)||b.includes(a);
 // worked out day by day from the start. From FRESH on, each game deals its whole list before anything comes back
 const memo={},order=(n,sd)=>memo[n+','+sd]||=shuf(n,sd),used={},past={},deck={},deals={};let made=[];
 function answers(d){for(let t=made.length;t<=d;t++){const out={},seen=[];['item','recipe','sound','picture','riddle','crafting','outline','zoom','number','scratch'].forEach((g,i)=>{const u=used[g]||=[],had=past[g]||=new Set,free=x=>!seen.some(s=>clash(s,x.n));let a;
-if(t<FRESH){const L=g==='outline'&&t<2?OWN_SHAPE:EARLY[g]||LIST[g];let k=t;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(!free(a)||u.includes(a.n));had.add(a.n)}
+if(t<FRESH){const L=g==='outline'?(t<2?OWN_SHAPE:ITEMS):EARLY[g]||LIST[g];let k=t;do{a=L[order(L.length,SEED+i*101+Math.floor(k/L.length)*7919)[k%L.length]];k+=997}while(!free(a)||u.includes(a.n));had.add(a.n)}
 else{const L=LIST[g],deal=()=>order(L.length,SEED+i*101+(deals[g]=(deals[g]||0)+1)*104729).map(n=>L[n]);let D=deck[g]||=deal().filter(x=>!had.has(x.n));if(!D.length)D=deck[g]=deal();
 a=D.find(x=>free(x)&&!u.includes(x.n));if(!a){D.push(...deal().filter(x=>!D.includes(x)));a=D.find(x=>free(x)&&!u.includes(x.n))}D.splice(D.indexOf(a),1)}
 out[g]=a;seen.push(a.n);u.push(a.n);if(u.length>12)u.shift()});out.rush=rushList(SEED+t*7919+77);made.push(out)}return made[d]}
