@@ -16,7 +16,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; suggest?: string; suggestPing?: string; helpers?: string[] };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; practice?: string; suggest?: string; suggestPing?: string; helpers?: string[] };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
@@ -26,7 +26,7 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, practice: old!.practice, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
@@ -37,7 +37,7 @@ async function setup() {
   await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
   await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
   // deno-lint-ignore no-explicit-any
-  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), suggest: await look(c.suggest?.split("/")[1], c.suggestPing), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
+  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), practice: await look(c.practice), suggest: await look(c.suggest?.split("/")[1], c.suggestPing), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
 }
 async function send(c: Conf, content: string, ping?: string, to?: string) {
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
@@ -82,7 +82,7 @@ async function alerts() {
       const d = await rpc("bot_idea", { p_id: e.info.id }); if (d && c.suggest) { const m = await discord(`/channels/${c.suggest.split("/")[1]}/messages`, "POST", { ...ideaCard(d), ...(c.suggestPing ? { content: `<@&${c.suggestPing}>`, allowed_mentions: { roles: [c.suggestPing] } } : {}) }); await rpc("bot_idea", { p_id: d.id, p_link: `${c.suggest}/${m.id}` }); }
       await done([e.id]);
     }); }
-    else { const t = e.info ? line(e) : "", where = e.kind === "score" ? c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
+    else { const t = e.info ? line(e) : "", where = e.kind === "score" ? (e.info?.practice && c.practice) || c.scores : undefined; if (where !== to || text.length + t.length > 1900) await attempt(flush); to = where; text += (text && t ? "\n" : "") + t; ids.push(e.id); }
   }
   await attempt(flush); return json({ ok: !bad }, bad ? 500 : 200);
 }
