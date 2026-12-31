@@ -122,8 +122,9 @@ async function command(req: Request, body: string) {
     return say({ flags: hush ? 64 : 0, embeds: [{ title: `Players (${all.length})`, color: 0xc8125f, description: text.trim() || "Nobody has an account yet.", footer: all.length > shown ? { text: `Showing the top ${shown}` } : undefined }] });
   }
   if (i.data?.name === "daily") {
-    const r: { day: number; list: { n: string; p: number; g: number }[] } = await rpc("bot_daily"); let text = "", shown = 0;
-    for (const u of r.list) { const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
+    const r: { day: number; list: { n: string; p: number; g: number; done: string[] }[] } = await rpc("bot_daily"); let text = "", shown = 0;
+    for (const u of r.list) { const left = Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]);
+      const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅"}\n\n`; if (text.length + t.length > 3900) break; text += t; shown++; }
     return say({ flags: hush ? 64 : 0, embeds: [{ title: `Today’s leaderboard (day ${r.day})`, color: 0xc8125f, description: text.trim() || "Nobody has finished a game today.", footer: r.list.length > shown ? { text: `Showing the top ${shown} of ${r.list.length}` } : undefined }] });
   }
   if (i.data?.name === "rooms") {
