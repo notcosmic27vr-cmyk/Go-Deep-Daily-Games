@@ -50,6 +50,7 @@ function line(e: any) {
   if (e.kind === "join") return `👋 **${safe(i.name)}** joined **${safe(i.host)}**’s Boomshroom lobby (${Number(i.count)} of 10)`;
   // deno-lint-ignore no-explicit-any
   if (e.kind === "party") return `💥 Boomshroom game over. ${(i.players ?? []).map((p: any) => `${p.won ? "👑 " : ""}**${safe(p.name)}** ${p.points}`).join(", ")}`;
+  if (i.practice) return `🏋️ **${safe(i.name)}** practiced ${GAMES[i.game][0]}: ${!i.won ? "missed" : i.game === "rush" ? `made ${11 - i.guesses}` : `${i.guesses}/${GAMES[i.game][1]}`}`;
   return `${i.won ? "✅" : "❌"} **${safe(i.name)}** finished ${GAMES[i.game][0]} (day ${i.day}): ${result(i.game, i.guesses, i.won)}`;
 }
 // one suggestion as a message. suggest is "server/channel". The buttons only change this message: nobody is told
