@@ -151,7 +151,7 @@ const typed=x=>x.c[0].replace(/^I am/,'It is').replace(/^I /,'It ').replace(/^Yo
 const VIEW={
 zoom(a,l,s){return `<canvas id="cv" class="pic" width="560" height="560" role="img" aria-label="${s?esc(a.n):'A close up of today’s item'}"></canvas>`+(s?end(cur,a,l,s):ask(0,'Which item is it?'))+wrong(a,l)},
 number(a,l,s){const q={dur:'How much durability does it have?',dmg:`How much damage does it do? ${a.how}. Within 1 counts.`,hp:'How much health does it have?',uses:'How many crafting recipes use it?',blast:'How big is its blast radius?',fuel:'What is its fuel value?'}[a.k];return count1(a,l,s,a.n,q)},
-scratch(a,l,s){return count1(a,l,s,a.n,`How many of this do you need: ${a.m}?`)+(s?`<p class="hint">Everything it takes: ${esc(a.all)}</p>`:'')},
+scratch(a,l,s){return count1(a,l,s,a.n,'Made from scratch',`<div class="want">${img(a.mi)}<div><b>${esc(a.m)}</b><p>How many of these do you need?</p></div></div>`)+(s?`<p class="hint">Everything it takes: ${esc(a.all)}</p>`:'')},
 rush(a,l,s){const five=`style="grid-template-columns:repeat(${TW},max-content)"`;if(s)return end(cur,a,l,s)+wrong1(l);
  if(!l.length)return `<div class="row"><button class="btn go" id="start">Start</button></div>`;
  const t=a.seq[made1(l)%a.seq.length],p=[...new Set(RECIPES.flatMap(r=>r.g).filter(Boolean))].sort((x,y)=>MATS[x][0].localeCompare(MATS[y][0]));if(!draft||draft.k!==l)draft={k:l,c:Array(TW*TH).fill('')};if(!p.includes(paint)&&paint!=='')paint=p[0];
@@ -201,7 +201,7 @@ function end(g,a,l,s){const t=S.st[g]||{},p=!!prac,next=ORDER.find(x=>x!==g&&!S.
  return `<div class="end ${s}" id="end" tabindex="-1">${ic?img(ic):''}<div><b>${esc(a.n)}</b><p>${g==='riddle'&&s==='won'?`+${points(l)} points. `:''}${g==='rush'?`You made ${made1(l)}.${p?'':` +${s==='won'?points(l):0} points.`}`:s==='won'?g==='links'?`All four groups, with ${l.length-4} mistakes.`:`Solved in ${l.length} of ${GAMES[g].max}.${g==='scratch'&&!p?` +${points(l)} points.`:''}`:g==='links'?'Out of mistakes. Those are the groups.':g==='scratch'||g==='number'?`Out of guesses. It was ${a.v}.`:'Out of guesses. That was the answer.'} ${p?'This one does not count towards your streak.':`Streak ${t.s||0}, best ${t.b||0}. Won ${t.w||0} of ${t.p||0}.`}</p></div><div class="row">${p?'':'<button class="btn go" id="share">Copy result</button>'}${next&&!p?`<button class="btn" data-g="${next}">Next: ${GAMES[next].n}</button>`:''}<button class="btn" id="prac">${prac?.d!=null?'Replay practice':p?'Another one':'Practice'}</button>${p&&!HARD?'<button class="btn" id="back">Today’s puzzle</button>':''}</div></div>`}
 
 // the two number games look the same
-function count1(a,l,s,name,q){return `<div class="want">${img(a.i)}<div><b>${esc(name)}</b><p>${esc(q)}</p></div></div>`
+function count1(a,l,s,name,q,more=''){return `<div class="want">${img(a.i)}<div><b>${esc(name)}</b><p>${esc(q)}</p></div></div>${more}`
  +(s?end(cur,a,l,s):`<form class="row" id="nform"><input id="num" class="txt" type="number" inputmode="decimal" min="0" step="any" placeholder="Your guess" aria-label="Your guess"><button class="btn go">Guess</button></form><p class="msg">${GAMES[cur].max-l.length} of ${GAMES[cur].max} guesses left</p>`)
  +(l.length?`<ol class="ranked">${l.map(x=>`<li class="${hit(a,x)?'y':''}">${esc(x)} <span>${hit(a,x)?'Correct':+x<a.v?'Go higher':'Go lower'}</span></li>`).reverse().join('')}</ol>`:'')}
 const wrong1=l=>made1(l)?`<div class="chips">${l.filter(x=>x!=='+'&&x!=='*').map(n=>`<span class="y">${esc(n)}</span>`).join('')}</div>`:'';
