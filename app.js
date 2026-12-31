@@ -110,13 +110,16 @@ const hit=(a,x)=>a.k==='dmg'?Math.abs(+x-a.v)<1:+x===a.v;
 const groupOf=(a,x)=>a.sets.find(s=>x.every(n=>s.items.includes(n))),found=(a,l)=>l.map(x=>groupOf(a,x)).filter(Boolean);
 const state=g=>{const l=guesses(g);if(g==='rush')return l.includes('*')?(made1(l)?'won':'lost'):'';if(g==='order'){if(!l.length)return '';return l[l.length-1].every((n,i)=>n===ans(g).right[i].n)?'won':l.length>=GAMES[g].max?'lost':''}if(g==='links'){if(!l.length)return '';const n=found(ans(g),l).length;return n===4?'won':l.length-n>=4?'lost':''}return l.length&&right(g,l[l.length-1])?'won':l.length>=GAMES[g].max?'lost':''};
 
+// a random number kept on this device, so the owner can tell that the same guest played again
+const guestKey=()=>{try{let k=localStorage.getItem('gd-guest');if(!k){k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('gd-guest',k)}return k}catch(e){return null}};
+
 function add(g,x){if(state(g))return;guesses(g).push(x);const s=state(g);
  if(HARD&&s&&g!=='make')count(g,ans(g).id||ans(g).n,s==='won');
  if(g==='make'&&s){const n=ans(g).n,rest=failedIt().filter(x=>x!==n);if(s==='won'){if(!madeIt().includes(n))keep([...madeIt(),n]);keepFailed(rest)}else if(!madeIt().includes(n))keepFailed([...rest,n])}
  if(!(prac&&prac.g===g)){if(s){const t=S.st[g]||={p:0,w:0,s:0,b:0,l:-9};t.p++;if(s==='won'){t.w++;t.s=t.l===day-1?t.s+1:1;t.l=day;t.b=Math.max(t.b,t.s)}else t.s=0;}save()
   // signed out players are only reported as a guest, with no name
-  if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won'}).catch(()=>{})}
- else if(s&&ON&&!HARD)rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_token:me()?.token||null}).catch(()=>{});
+  if(s&&ON&&!me()?.name)rpc('guest_played',{p_day:day,p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_guest:guestKey()}).catch(()=>{})}
+ else if(s&&ON&&!HARD)rpc('practice_played',{p_game:g,p_guesses:scoreN(g,guesses(g)),p_won:s==='won',p_token:me()?.token||null,p_guest:me()?.name?null:guestKey()}).catch(()=>{});
  if(g==='sound'&&!s){const n=guesses(g).length;if(ans(g).s[n]){draw();play(n);return}}
  draw()}
 
