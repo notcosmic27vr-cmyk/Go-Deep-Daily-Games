@@ -1,5 +1,6 @@
 // Discord bot for the site owner. It has no server of its own: Discord calls this function for its commands and buttons, and the database calls it when something happens.
 // Needs one secret, DISCORD_TOKEN. Everything else (app id, public key, who the owner is) is asked from Discord. Only the app's owner gets answers, plus the Discord accounts listed in the settings as helpers.
+import { DAYS, MATS } from "./days.ts";
 const API = "https://discord.com/api/v10", BASE = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, TOKEN = () => (Deno.env.get("DISCORD_TOKEN") ?? "").trim();
 const SITE = "https://notcosmic27vr-cmyk.github.io/Go-Deep-Daily-Games/";
 const GAMES: Record<string, [string, number]> = { riddle: ["Riddle", 5], crafting: ["Crafting", 5], outline: ["Outline", 5], item: ["Item", 8], recipe: ["Rebuild", 6], picture: ["Picture", 6], sound: ["Sound", 5], zoom: ["Zoom", 5], number: ["Guess the Number", 6], scratch: ["From Scratch", 10], rush: ["Craft Rush", 10] };
@@ -22,7 +23,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; practice?: string; suggest?: string; suggestPing?: string; helpers?: string[] };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; practice?: string; suggest?: string; suggestPing?: string; helpers?: string[]; emoji?: Record<string, string> };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
@@ -35,10 +36,29 @@ const tried = (g: string, list: unknown) => {
   if (g === "recipe") return list.map((grid) => { const n: Record<string, number> = {}; for (const c of Array.isArray(grid) ? grid : []) if (c) n[word(c)] = (n[word(c)] ?? 0) + 1; return Object.entries(n).map(([k, v]) => `${v}× ${k}`).join(", ") || "empty"; }).join(" → ");
   return list.map(word).join(" → ");
 };
-const detail = (d: { name: string; day: number; rows: { game: string; guesses: number; won: boolean; list: unknown }[] }) => {
-  let text = d.rows.filter((x) => GAMES[x.game]).map((x) => { const t = tried(x.game, x.list); return `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})\n||${t.length > 600 ? t.slice(0, 600).replace(/\\+$/, "") + "…" : t}||`; }).join("\n") || "Nothing finished that day";
-  if (text.length > 3600) text = text.slice(0, text.lastIndexOf("\n", 3600)) + "\n…";
-  return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }] };
+// the Rebuild guesses as squares of the bot's own emoji, coloured the way the site colours them. null if they cannot be drawn
+const grids = (list: unknown, day: number, won: boolean, emoji: Record<string, string>) => {
+  if (!Array.isArray(list) || !DAYS[day - 1]) return null;
+  const [w, code] = DAYS[day - 1], all = list.filter(Array.isArray).slice(0, 6).map((g) => (g as unknown[]).map((c) => typeof c === "string" ? c : ""));
+  let ans = [...code].map((c) => c === "." ? "" : MATS[parseInt(c, 36)]);
+  const last = all.at(-1); if (won && last) ans = last; // a winning guess is the answer, even if the recipes have changed since days.ts was made
+  const out: string[] = [];
+  for (const x of all.filter((g) => g.length === ans.length)) {
+    const mark = x.map((c, i) => c === ans[i] ? "y" : "n"), pool: Record<string, number> = {};
+    ans.forEach((c, i) => { if (c && mark[i] !== "y") pool[c] = (pool[c] ?? 0) + 1; });
+    x.forEach((c, i) => { if (c && mark[i] === "n" && pool[c] > 0) { pool[c]--; mark[i] = "w"; } });
+    const cells = x.map((c, i) => { const n = c ? mark[i] + MATS.indexOf(c) : mark[i] === "y" ? "ey" : "en"; return emoji[n] ? `<:${n}:${emoji[n]}>` : ""; });
+    if (cells.some((c) => !c)) return null;
+    out.push(`||${Array.from({ length: Math.ceil(cells.length / w) }, (_, r) => cells.slice(r * w, r * w + w).join("")).join("\n")}||`);
+  }
+  return out.length ? out.join("\n\n") : null;
+};
+const detail = (d: { name: string; day: number; rows: { game: string; guesses: number; won: boolean; list: unknown }[] }, emoji: Record<string, string> = {}) => {
+  const r = d.rows.find((x) => x.game === "recipe"), drawn = r ? grids(r.list, d.day, r.won, emoji) : null;
+  let text = d.rows.filter((x) => GAMES[x.game]).map((x) => { const t = x.game === "recipe" && drawn ? null : tried(x.game, x.list); return `${x.won ? "✅" : "❌"} **${GAMES[x.game][0]}** (${result(x.game, x.guesses, x.won)})${t === null ? " · squares below" : `\n||${t.length > 600 ? t.slice(0, 600).replace(/\\+$/, "") + "…" : t}||`}`; }).join("\n") || "Nothing finished that day";
+  const max = Math.min(3600, 5500 - (drawn?.length ?? 0)); // Discord allows 6000 characters over both boxes
+  if (text.length > max) text = text.slice(0, text.lastIndexOf("\n", max)) + "\n…";
+  return { embeds: [{ title: `${who(d.name)}: what they guessed (day ${d.day})`, color: 0xc8125f, description: `${text}\n\n**Not done:** ${notDone(d.rows)}`, footer: { text: "Tap a black bar to see the guesses" } }, ...(drawn ? [{ title: "Rebuild", color: 0xd98a1f, description: drawn, footer: { text: "Green: right. Gold: wrong square. Grey: not there. ?: that square is not empty" } }] : [])] };
 };
 
 async function setup() {
@@ -46,13 +66,22 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, practice: old!.practice, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, practice: old!.practice, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers, emoji: old!.emoji } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // the bot's "About me": whatever is written there (or a short line about the site), then the link under a heading
   const about = String(a.description ?? ""), own = about.split("\n").filter((l) => !l.includes(SITE) && !l.includes("Play today’s puzzles")).join("\n").trim();
   const want = `${(own || "⛏️ Daily Go Deep puzzles\n🏆 Leaderboards and streaks\n🍄 Boomshroom Party").slice(0, 280)}\n\n**▶ Play today’s puzzles**\n${SITE}`;
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
+  // the squares Rebuild guesses are drawn with belong to the bot itself, so no server needs room for them. Ones it lacks are added
+  const emoji: Record<string, string> = Object.fromEntries((await discord(`/applications/${c.app}/emojis`)).items.map((e: { name: string; id: string }) => [e.name, e.id]));
+  for (const n of ["ey", "en", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`])].filter((n) => !emoji[n])) {
+    try {
+      const pic = await fetch(`${SITE}e/${n}.png`); if (!pic.ok) continue;
+      emoji[n] = (await discord(`/applications/${c.app}/emojis`, "POST", { name: n, image: "data:image/png;base64," + btoa(String.fromCharCode(...new Uint8Array(await pic.arrayBuffer()))) })).id;
+    } catch (e) { console.error(String(e)); break; } // too many at once: the next setup adds the rest
+  }
+  c.emoji = emoji;
   // commands belong to the account that added the bot, never to a server, so other people in a server with the bot do not get them
   const cmds = await discord(`/applications/${c.app}/commands`, "PUT", [{ name: "stats", description: "Look up a Go Deep Daily player", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "username", description: "Their username on the site", type: 3, autocomplete: true, max_length: 16 }, { name: "guest", description: "A guest number, instead of a username", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer, with a few extra details", type: 5 }, { name: "detailed", description: "Show what they guessed, hidden behind spoilers. Only you see it", type: 5 }, { name: "day", description: "With detailed: which day (today if left out)", type: 4, min_value: 1 }] }, { name: "nickname", description: "Note who you think a guest is", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "guest", description: "The guest number", type: 4, required: true, min_value: 1 }, { name: "name", description: "Who you think it is. Leave out to remove it", type: 3, max_length: 20 }] }, { name: "users", description: "Every player on Go Deep Daily, by points", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "weekly", description: "Leaderboard for the last 7 days", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }, { name: "daily", description: "Leaderboard for today or a past day", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "day", description: "Day number, to see a past day", type: 4, min_value: 1 }, { name: "private", description: "Only you see the answer", type: 5 }] }, { name: "rooms", description: "Boomshroom rooms open right now, and who is in them", type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] },
     ...[["suggestions", "Suggestions you have not reviewed yet"], ["accepted", "Accepted suggestions that are not implemented yet"]].map(([name, description]) => ({ name, description, type: 1, contexts: [0, 1, 2], integration_types: [1], options: [{ name: "private", description: "Only you see the answer", type: 5 }] }))]);
@@ -61,7 +90,7 @@ async function setup() {
   await discord("/applications/@me", "PATCH", { interactions_endpoint_url: `${BASE}/functions/v1/discord` });
   await rpc("bot_conf", { p_set: JSON.stringify({ ...c, at: Date.now() }) });
   // deno-lint-ignore no-explicit-any
-  return json({ ok: true, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), practice: await look(c.practice), suggest: await look(c.suggest?.split("/")[1], c.suggestPing), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
+  return json({ ok: true, emoji: Object.keys(c.emoji ?? {}).length, public: a.bot_public, commands: cmds.map((x: any) => x.name + " " + x.integration_types + "/" + x.contexts), servers: (await discord("/users/@me/guilds")).length, lobbies: await look(c.dm), scores: await look(c.scores), practice: await look(c.practice), suggest: await look(c.suggest?.split("/")[1], c.suggestPing), helpers: await Promise.all((c.helpers ?? []).map((id) => discord(`/users/${id}`).then((u) => u.username, () => "not found"))) });
 }
 async function send(c: Conf, content: string, ping?: string, to?: string) {
   if (!to && !c.dm) { c.dm = (await discord("/users/@me/channels", "POST", { recipient_id: c.owner })).id; await rpc("bot_conf", { p_set: JSON.stringify(c) }); }
@@ -196,7 +225,7 @@ async function command(req: Request, body: string) {
   if (opt("detailed") === true) { // always only for the person asking
     if (no == null && !text) return say({ content: "Give a username or a guest number." });
     const d = await rpc("bot_detail", { p_name: no == null ? text : null, p_guest: no ?? null, p_day: opt("day") ?? null });
-    return say(d ? detail(d) : { content: no == null ? `Nobody is called ${safe(text)}.` : `There is no Guest ${Number(no)}.` });
+    return say(d ? detail(d, c.emoji) : { content: no == null ? `Nobody is called ${safe(text)}.` : `There is no Guest ${Number(no)}.` });
   }
   if (no != null) {
     const g = await rpc("bot_guest", { p_n: no });
