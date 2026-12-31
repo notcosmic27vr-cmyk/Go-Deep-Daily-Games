@@ -68,8 +68,10 @@ async function board(week: boolean, day?: number) {
   const open = !week && (r.day === r.today || r.day > 3); // days before 4 did not have every game
   let text = "", shown = 0;
   for (const u of r.list) {
-    const left = open ? Object.keys(GAMES).filter((k) => !u.done.includes(k)).map((k) => GAMES[k][0]) : [];
-    const t = `**${shown + 1}.** ${safe(u.n)}: ${u.p} points (${u.g} ${u.g === 1 ? "game" : "games"})\n${open ? (left.length ? `Not finished: ${left.join(", ")}` : "All finished ✅") + "\n\n" : ""}`;
+    // a bar for how far they are, then whichever is shorter: what is left or what they played
+    const all = Object.keys(GAMES), done = all.filter((k) => u.done.includes(k)), left = all.filter((k) => !u.done.includes(k)), names = (l: string[]) => l.map((k) => GAMES[k][0]).join(", ");
+    const bar = "▰".repeat(done.length) + "▱".repeat(left.length), note = !left.length ? "All done ✅" : left.length <= done.length ? `Left: ${names(left)}` : `Only played: ${names(done)}`;
+    const t = open ? `**${shown + 1}. ${safe(u.n)}** · ${u.p} points\n${bar} ${done.length}/${all.length}\n${note}\n\n` : `**${shown + 1}. ${safe(u.n)}** · ${u.p} points · ${u.g} ${u.g === 1 ? "game" : "games"}\n`;
     if (text.length + t.length > 3900) break; text += t; shown++;
   }
   const title = week ? `Weekly leaderboard (days ${r.from} to ${r.to})` : r.day === r.today ? `Today’s leaderboard (day ${r.day})` : `Leaderboard for day ${r.day}`;
