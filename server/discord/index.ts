@@ -68,9 +68,9 @@ async function setup() {
   // the squares Rebuild guesses are drawn with belong to the bot itself, so no server needs room for them. Ones it lacks are added
   const emoji: Record<string, string> = Object.fromEntries((await discord(`/applications/${c.app}/emojis`)).items.map((e: { name: string; id: string }) => [e.name, e.id]));
   // the Glass squares were redrawn see-through. The old ones are renamed, so earlier messages still show them
-  if (c.tiles !== 2) {
-    for (const n of ["y10", "w10", "n10"]) if (emoji[n]) { await discord(`/applications/${c.app}/emojis/${emoji[n]}`, "PATCH", { name: n + "_old" }); delete emoji[n]; }
-    c.tiles = 2;
+  if (c.tiles !== 3) {
+    for (const n of ["y10", "w10", "n10"]) if (emoji[n]) { await discord(`/applications/${c.app}/emojis/${emoji[n]}`, "PATCH", { name: n + "_old2" }); delete emoji[n]; }
+    c.tiles = 3;
   }
   for (const n of ["ey", "en", "ee", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`]), ...new Set(Object.values(PICS))].filter((n) => !emoji[n])) {
     try {
