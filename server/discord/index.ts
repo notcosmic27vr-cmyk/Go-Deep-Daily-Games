@@ -25,7 +25,7 @@ const discord = async (path: string, method = "GET", body?: unknown) => {
   if (!r.ok) throw new Error(`discord ${method} ${path} ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 ? null : r.json();
 };
-type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; practice?: string; suggest?: string; suggestPing?: string; helpers?: string[]; emoji?: Record<string, string> };
+type Conf = { app: string; key: string; owner: string; dm?: string; at?: number; ping?: string; scores?: string; practice?: string; suggest?: string; suggestPing?: string; helpers?: string[]; emoji?: Record<string, string>; tiles?: number };
 const conf = async (): Promise<Conf | null> => { const c = await rpc("bot_conf"); return c ? JSON.parse(c) : null; };
 const points = (g: string, n: number, won: boolean) => won ? Math.round(100 * (GAMES[g][1] - n + 1) / GAMES[g][1]) : 0;
 const result = (g: string, n: number, won: boolean) => !won ? "missed, 0 points" : g === "rush" ? `made ${11 - n}, ${points(g, n, won)} points` : `${n}/${GAMES[g][1]}, ${points(g, n, won)} points`;
@@ -58,7 +58,7 @@ async function setup() {
   const old = await conf(), link = (id: string) => json({ ok: true, invite: `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456` });
   if (old?.at && Date.now() - old.at < 6e5) return link(old.app); // anyone can open this address, so it only does the work now and then
   const a = await discord("/applications/@me");
-  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, practice: old!.practice, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers, emoji: old!.emoji } : {}) };
+  const c: Conf = { app: a.id, key: a.verify_key, owner: a.team?.owner_user_id ?? a.owner.id, ...(old?.app === a.id ? { dm: old!.dm, ping: old!.ping, scores: old!.scores, practice: old!.practice, suggest: old!.suggest, suggestPing: old!.suggestPing, helpers: old!.helpers, emoji: old!.emoji, tiles: old!.tiles } : {}) };
   await rpc("bot_conf", { p_set: JSON.stringify(c) });
   await discord("/applications/@me", "PATCH", { integration_types_config: { "1": {} } }); // can only be added to an account; servers it is already in keep it
   // the bot's "About me": whatever is written there (or a short line about the site), then the link under a heading
@@ -67,6 +67,11 @@ async function setup() {
   if (about !== want) await discord("/applications/@me", "PATCH", { description: want });
   // the squares Rebuild guesses are drawn with belong to the bot itself, so no server needs room for them. Ones it lacks are added
   const emoji: Record<string, string> = Object.fromEntries((await discord(`/applications/${c.app}/emojis`)).items.map((e: { name: string; id: string }) => [e.name, e.id]));
+  // the Glass squares were redrawn see-through. The old ones are renamed, so earlier messages still show them
+  if (c.tiles !== 2) {
+    for (const n of ["y10", "w10", "n10"]) if (emoji[n]) { await discord(`/applications/${c.app}/emojis/${emoji[n]}`, "PATCH", { name: n + "_old" }); delete emoji[n]; }
+    c.tiles = 2;
+  }
   for (const n of ["ey", "en", "ee", ...MATS.flatMap((_, i) => [`y${i}`, `w${i}`, `n${i}`]), ...new Set(Object.values(PICS))].filter((n) => !emoji[n])) {
     try {
       const pic = await fetch(`${SITE}e/${n}.png`); if (!pic.ok) continue;
